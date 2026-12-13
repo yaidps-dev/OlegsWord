@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Olegs Word</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 0%, #24435a 0%, #08110d 70%);
+        font-family: "Segoe UI", system-ui, sans-serif;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    #stage {
+        position: relative;
+        width: min(1200px, 96vw, calc(92vh * 16 / 9));
+        aspect-ratio: 16 / 9;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 26px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+        background: #8bc9e8;
+    }
+
+    /* Фото-фон: голубое небо, облака и зелёная трава */
+    #scene {
+        position: absolute;
+        inset: 0;
+        background: #8bc9e8 url('assets/background.png') center / cover no-repeat;
+    }
+    #scene::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, rgba(4, 20, 35, 0.10), rgba(0, 0, 0, 0) 26%, rgba(0, 24, 8, 0.06) 100%);
+        pointer-events: none;
+    }
+
+    canvas {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: crosshair;
+        z-index: 1;
+    }
+
+    /* --- Показатели --- */
+    #hud {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        right: 14px;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: start;
+        gap: 10px;
+        pointer-events: none;
+        z-index: 3;
+    }
+    .panel {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 13px;
+        border-radius: 12px;
+        background: rgba(8, 28, 20, 0.52);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(7px);
+        color: #f4fff6;
+        font-size: clamp(12px, 1.15vw, 14px);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+    }
+    .panel.left { justify-self: start; }
+    .panel.right { justify-self: end; }
+    .label {
+        color: #a9d3b7;
+        text-transform: uppercase;
+        letter-spacing: 1.4px;
+        font-size: 0.76em;
+    }
+    .value {
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        font-size: 1.3em;
+        color: #ffe9a3;
+    }
+    .word-panel {
+        justify-self: center;
+        flex-direction: column;
+        gap: 4px;
+        padding: 8px 14px 10px;
+        background: rgba(8, 28, 20, 0.62);
+    }
+    .word-label {
+        color: #a9d3b7;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        font-size: 0.7em;
+    }
+    #word { display: flex; gap: 5px; }
+    .slot {
+        display: grid;
+        place-items: center;
+        width: clamp(20px, 2vw, 28px);
+        height: clamp(26px, 2.6vw, 36px);
+        border-radius: 7px;
+        background: rgba(255, 255, 255, 0.10);
+        border: 1px solid rgba(255, 255, 255, 0.20);
+        color: #eafff0;
+        font-weight: 800;
+        font-size: clamp(14px, 1.5vw, 18px);
+        transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .slot.done {
+        background: linear-gradient(180deg, #fff1b8, #ffc84d);
+        border-color: rgba(255, 240, 170, 0.9);
+        color: #433000;
+        transform: translateY(-2px);
+        box-shadow: 0 0 14px rgba(255, 200, 70, 0.75);
+    }
+
+    /* --- Подсказка --- */
+    .hint {
+        position: absolute;
+        left: 50%;
+        bottom: 14px;
+        transform: translateX(-50%);
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(8, 28, 20, 0.45);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: rgba(240, 255, 245, 0.85);
+        font-size: clamp(10px, 1.05vw, 13px);
+        letter-spacing: 0.4px;
+        white-space: nowrap;
+        backdrop-filter: blur(6px);
+        pointer-events: none;
+        z-index: 3;
+    }
+
+    /* --- Сенсорные кнопки --- */
+    #touch {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 16px;
+        display: none;
+        justify-content: center;
+        gap: 16px;
+        z-index: 4;
+    }
+    #touch button {
+        width: 62px;
+        height: 62px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        background: rgba(8, 30, 20, 0.55);
+        color: #f4fff6;
+        font-size: 22px;
+        font-family: inherit;
+        font-weight: 800;
+        backdrop-filter: blur(8px);
+        touch-action: none;
+        cursor: pointer;
+    }
+    #touch button:active { transform: scale(0.94); background: rgba(20, 60, 40, 0.75); }
+    #touch .jump { width: 76px; }
+    @media (hover: none), (pointer: coarse) {
+        #touch { display: flex; }
+        .hint { display: none; }
+    }
+
+    /* --- Оверлей --- */
+    .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 13px;
+        padding: 24px;
+        text-align: center;
+        background: radial-gradient(circle at 50% 38%, rgba(8, 30, 22, 0.62), rgba(3, 12, 8, 0.82));
+        backdrop-filter: blur(5px);
+        color: #fff;
+        z-index: 5;
+    }
+    .overlay.hidden { display: none; }
+
+    h1 {
+        font-size: clamp(36px, 5.8vw, 68px);
+        letter-spacing: 3px;
+        font-weight: 900;
+        background: linear-gradient(180deg, #fffbe6, #ffe28a 48%, #f2ae2e);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        filter: drop-shadow(0 6px 22px rgba(255, 200, 80, 0.28));
+    }
+    .subtitle {
+        max-width: 34em;
+        color: #d6ecdd;
+        font-size: clamp(13px, 1.6vw, 18px);
+        line-height: 1.55;
+    }
+    .stats {
+        min-height: 1.2em;
+        color: #ffe28a;
+        font-size: clamp(15px, 1.8vw, 20px);
+        font-weight: 700;
+    }
+    .controls {
+        color: #a9c9b5;
+        font-size: clamp(11px, 1.25vw, 14px);
+        line-height: 1.9;
+    }
+    kbd {
+        display: inline-block;
+        min-width: 24px;
+        padding: 1px 7px;
+        border-radius: 5px;
+        background: rgba(255, 255, 255, 0.10);
+        border: 1px solid rgba(255, 255, 255, 0.20);
+        border-bottom-width: 2px;
+        color: #eafff0;
+        font-family: inherit;
+        font-size: 0.92em;
+    }
+
+    #action {
+        margin-top: 6px;
+        padding: 12px 40px;
+        border: 1px solid rgba(255, 226, 138, 0.7);
+        border-radius: 999px;
+        background: linear-gradient(180deg, #ffe9a3, #f5b93c);
+        color: #3b2a03;
+        font-family: inherit;
+        font-size: clamp(15px, 1.7vw, 17px);
+        font-weight: 800;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        cursor: pointer;
+        box-shadow: 0 12px 32px rgba(240, 170, 40, 0.35);
+        transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    #action:hover { transform: translateY(-1px); filter: brightness(1.05); }
+    #action:active { transform: translateY(1px); }
+</style>
+</head>
+<body>
+<div id="stage">
+    <div id="scene" aria-hidden="true"></div>
+    <canvas id="game" aria-label="Луг, по которому гуляет Олег"></canvas>
+
+    <div id="hud">
+        <div class="panel left"><span class="label">Слова</span><span class="value" id="score">0</span></div>
+        <div class="panel word-panel">
+            <span class="word-label">Слово</span>
+            <div id="word"></div>
+        </div>
+        <div class="panel right"><span class="label">Рекорд</span><span class="value" id="best">0</span></div>
+    </div>
+
+    <div class="hint">A / D — идти · Пробел — прыжок · P — пауза</div>
+
+    <div id="touch">
+        <button type="button" data-key="ArrowLeft" aria-label="Влево">◀</button>
+        <button type="button" class="jump" data-jump="1" aria-label="Прыжок">▲</button>
+        <button type="button" data-key="ArrowRight" aria-label="Вправо">▶</button>
+    </div>
+
+    <div id="overlay" class="overlay">
+        <h1 id="title">Olegs Word</h1>
+        <p class="subtitle" id="subtitle">Тихая прогулка по солнечному лугу. Собирайте буквы, которые висят над травой, и составляйте слова.</p>
+        <p class="stats" id="stats"></p>
+        <p class="controls">
+            <kbd>A</kbd><kbd>D</kbd> или стрелки — идти ·
+            <kbd>Space</kbd> — прыжок · <kbd>P</kbd> — пауза · <kbd>M</kbd> — звук
+        </p>
+        <button id="action" type="button">Гулять</button>
+    </div>
+</div>
+
+<script>
+(() => {
+    'use strict';
+
+    const W = 1600;
+    const H = 900;
+    const GROUND_Y = Math.round(H * 0.83);
+    const STORAGE_KEY = 'olegsword.best';
+    const WORDS = ['OLEG', 'GRASS', 'SKY', 'CLOUD', 'MEADOW', 'BREEZE', 'SUNSHINE'];
+
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const overlay = document.getElementById('overlay');
+    const titleEl = document.getElementById('title');
+    const subtitleEl = document.getElementById('subtitle');
+    const statsEl = document.getElementById('stats');
+    const actionBtn = document.getElementById('action');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const wordEl = document.getElementById('word');
+
+    const game = {
+        state: 'menu', // menu | playing | paused
+        score: 0,
+        best: 0,
+        muted: false,
+        wordIndex: 0,
+        word: '',
+        letters: [],
+        collected: 0,
+        keys: new Set(),
+        pointer: null,
+        player: null,
+        pollen: [],
+        particles: [],
+        banner: { text: '', time: 0 },
+        nextWordTimer: 0,
+        time: 0,
+    };
+
+    try {
+        game.best = Number(localStorage.getItem(STORAGE_KEY)) || 0;
+    } catch (err) {
+        game.best = 0;
+    }
+
+    // --- Холст ---
+
+    function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // --- Звук ---
+
+    let audioCtx = null;
+
+    function beep(freq, duration, type, volume, delay) {
+        if (game.muted) return;
+        try {
+            if (!audioCtx) {
+                const Ctor = window.AudioContext || window.webkitAudioContext;
+                if (!Ctor) return;
+                audioCtx = new Ctor();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const start = audioCtx.currentTime + (delay || 0);
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type || 'sine';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(volume || 0.04, start);
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start(start);
+            osc.stop(start + duration);
+        } catch (err) {
+            /* звук не критичен */
+        }
+    }
+
+    // --- Персонаж и состояние ---
+
+    function makePlayer() {
+        return {
+            x: W / 2,
+            y: GROUND_Y,
+            vx: 0,
+            vy: 0,
+            onGround: true,
+            facing: 1,
+            walkPhase: 0,
+            stepTimer: 0,
+        };
+    }
+
+    function makePollen() {
+        game.pollen.length = 0;
+        for (let i = 0; i < 42; i++) {
+            game.pollen.push({
+                x: Math.random() * W,
+                y: 120 + Math.random() * (H - 240),
+                r: 1.2 + Math.random() * 2.4,
+                alpha: 0.12 + Math.random() * 0.35,
+                drift: 8 + Math.random() * 20,
+                phase: Math.random() * Math.PI * 2,
+            });
+        }
+    }
+
+    function resetRun() {
+        game.score = 0;
+        game.wordIndex = 0;
+        game.player = makePlayer();
+        game.particles.length = 0;
+        game.pointer = null;
+        game.nextWordTimer = 0;
+        game.banner.text = '';
+        game.banner.time = 0;
+        game.time = 0;
+        game.keys.clear();
+        makePollen();
+        startWord(0);
+        syncHud();
+    }
+
+    function start() {
+        resetRun();
+        game.state = 'playing';
+        overlay.classList.add('hidden');
+        requestAnimationFrame(() => canvas.focus());
+        beep(520, 0.09, 'triangle', 0.04);
+    }
+
+    function togglePause() {
+        if (game.state === 'playing') {
+            game.state = 'paused';
+            game.keys.clear();
+            game.pointer = null;
+            showOverlay('pause');
+        } else if (game.state === 'paused') {
+            resume();
+        }
+    }
+
+    function resume() {
+        game.state = 'playing';
+        overlay.classList.add('hidden');
+        requestAnimationFrame(() => canvas.focus());
+    }
+
+    // --- Слова и буквы ---
+
+    function startWord(index) {
+        game.word = WORDS[index % WORDS.length];
+        game.collected = 0;
+        game.nextWordTimer = 0;
+        game.letters = buildLetters(game.word);
+        rebuildWordHud();
+    }
+
+    function buildLetters(word) {
+        const count = word.length;
+        const margin = 150;
+        const step = (W - margin * 2) / count;
+        const slots = [];
+        for (let i = 0; i < count; i++) slots.push(margin + step * (i + 0.5));
+
+        // Перемешиваем, чтобы буквы не лежали строго по порядку
+        for (let i = slots.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = slots[i];
+            slots[i] = slots[j];
+            slots[j] = tmp;
+        }
+
+        const letters = [];
+        for (let i = 0; i < count; i++) {
+            const high = i % 2 === 1 || Math.random() < 0.3;
+            let x = slots[i] + (Math.random() - 0.5) * 34;
+            // Не роняем букву прямо на игрока
+            if (Math.abs(x - game.player.x) < 130) {
+                x += x < W / 2 ? 150 : -150;
+            }
+            x = Math.max(90, Math.min(W - 90, x));
+            letters.push({
+                char: word[i],
+                index: i,
+                x,
+                baseY: GROUND_Y - (high ? 170 + Math.random() * 28 : 64 + Math.random() * 44),
+                phase: Math.random() * Math.PI * 2,
+                collected: false,
+                el: null,
+            });
+        }
+        return letters;
+    }
+
+    function rebuildWordHud() {
+        wordEl.innerHTML = '';
+        for (const letter of game.letters) {
+            const slot = document.createElement('span');
+            slot.className = 'slot';
+            slot.textContent = letter.char;
+            wordEl.appendChild(slot);
+            letter.el = slot;
+        }
+    }
+
+    function collectLetter(letter, x, y) {
+        letter.collected = true;
+        if (letter.el) letter.el.classList.add('done');
+        game.collected += 1;
+
+        burst(x, y, 12, '255, 214, 90');
+        beep(560 + game.collected * 90, 0.08, 'sine', 0.04);
+
+        if (game.collected >= game.letters.length) {
+            completeWord();
+        }
+        syncHud();
+    }
+
+    function completeWord() {
+        game.score += 1;
+        if (game.score > game.best) {
+            game.best = game.score;
+            try {
+                localStorage.setItem(STORAGE_KEY, String(game.best));
+            } catch (err) {
+                /* приватный режим — рекорд просто не сохранится */
+            }
+        }
+        game.banner.text = '«' + game.word + '» собрано!';
+        game.banner.time = 2.4;
+        game.nextWordTimer = 2.0;
+        game.wordIndex += 1;
+
+        beep(659, 0.12, 'triangle', 0.045);
+        beep(880, 0.12, 'triangle', 0.045, 0.12);
+        beep(1175, 0.22, 'triangle', 0.045, 0.24);
+        syncHud();
+    }
+
+    function burst(x, y, count, rgb) {
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 40 + Math.random() * 170;
+            game.particles.push({
+                x,
+                y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 30,
+                life: 0.4 + Math.random() * 0.5,
+                maxLife: 0.9,
+                size: 2 + Math.random() * 3,
+                color: rgb,
+            });
+        }
+    }
+
+    // --- Обновление ---
+
+    function update(dt) {
+        game.time += dt;
+
+        updatePlayer(dt);
+        updateLetters(dt);
+        updateParticles(dt);
+        updatePollen(dt);
+
+        if (game.banner.time > 0) game.banner.time = Math.max(0, game.banner.time - dt);
+
+        if (game.nextWordTimer > 0) {
+            game.nextWordTimer -= dt;
+            if (game.nextWordTimer <= 0) {
+                startWord(game.wordIndex);
+            }
+        }
+    }
+
+    function jump() {
+        const p = game.player;
+        if (game.state !== 'playing' || !p || !p.onGround) return;
+        p.vy = -760;
+        p.onGround = false;
+        burst(p.x, p.y - 6, 5, '220, 240, 210');
+        beep(340, 0.08, 'triangle', 0.03);
+    }
+
+    function updatePlayer(dt) {
+        const p = game.player;
+
+        let dir = 0;
+        if (game.keys.has('ArrowLeft') || game.keys.has('KeyA')) dir -= 1;
+        if (game.keys.has('ArrowRight') || game.keys.has('KeyD')) dir += 1;
+
+        if (game.pointer) {
+            const dx = game.pointer.x - p.x;
+            if (Math.abs(dx) > 26) dir = Math.sign(dx);
+        }
+
+        if (dir !== 0) {
+            p.facing = dir;
+            p.vx += dir * 2800 * dt;
+        } else {
+            p.vx *= Math.exp(-11 * dt);
+            if (Math.abs(p.vx) < 4) p.vx = 0;
+        }
+
+        const maxSpeed = 360;
+        p.vx = Math.max(-maxSpeed, Math.min(maxSpeed, p.vx));
+
+        p.x += p.vx * dt;
+        if (p.x < 70) { p.x = 70; p.vx = Math.max(0, p.vx); }
+        if (p.x > W - 70) { p.x = W - 70; p.vx = Math.min(0, p.vx); }
+
+        if (!p.onGround) {
+            p.vy += 2100 * dt;
+            p.y += p.vy * dt;
+            if (p.y >= GROUND_Y) {
+                p.y = GROUND_Y;
+                p.vy = 0;
+                p.onGround = true;
+                burst(p.x, p.y - 4, 6, '215, 235, 205');
+                beep(130, 0.07, 'sine', 0.025);
+            }
+        }
+
+        if (p.onGround && Math.abs(p.vx) > 24) {
+            p.walkPhase += Math.abs(p.vx) * dt * 0.062;
+            p.stepTimer -= dt;
+            if (p.stepTimer <= 0) {
+                p.stepTimer = 0.26;
+                burst(p.x - p.facing * 8, p.y - 4, 3, '214, 228, 198');
+            }
+        } else {
+            p.walkPhase += dt * 1.4;
+        }
+    }
+
+    function updateLetters(dt) {
+        const p = game.player;
+        const chestY = p.y - 70;
+
+        for (const letter of game.letters) {
+            if (letter.collected) continue;
+            const y = letter.baseY + Math.sin(game.time * 2 + letter.phase) * 6;
+            const dx = letter.x - p.x;
+            const dy = y - chestY;
+            if (dx * dx + dy * dy < 74 * 74) {
+                collectLetter(letter, letter.x, y);
+            }
+        }
+    }
+
+    function updateParticles(dt) {
+        for (let i = game.particles.length - 1; i >= 0; i--) {
+            const particle = game.particles[i];
+            particle.life -= dt;
+            if (particle.life <= 0) {
+                game.particles.splice(i, 1);
+                continue;
+            }
+            particle.vy += 90 * dt;
+            particle.x += particle.vx * dt;
+            particle.y += particle.vy * dt;
+            const damping = Math.exp(-2.6 * dt);
+            particle.vx *= damping;
+            particle.vy *= damping;
+        }
+    }
+
+    function updatePollen(dt) {
+        for (const mote of game.pollen) {
+            mote.x += Math.sin(game.time * 0.7 + mote.phase) * mote.drift * dt;
+            mote.y -= (6 + mote.drift * 0.3) * dt;
+            if (mote.y < 80) {
+                mote.y = H - 120 - Math.random() * 60;
+                mote.x = Math.random() * W;
+            }
+            if (mote.x < -10) mote.x = W + 10;
+            if (mote.x > W + 10) mote.x = -10;
+        }
+    }
+
+    // --- Отрисовка ---
+
+    function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        if (ctx.roundRect) {
+            ctx.roundRect(x, y, w, h, r);
+            return;
+        }
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    function drawPollen() {
+        for (const mote of game.pollen) {
+            const twinkle = 0.55 + 0.45 * Math.sin(game.time * 1.6 + mote.phase);
+            ctx.fillStyle = 'rgba(255, 250, 220, ' + (mote.alpha * twinkle).toFixed(3) + ')';
+            ctx.beginPath();
+            ctx.arc(mote.x, mote.y, mote.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    function drawLetters() {
+        for (const letter of game.letters) {
+            if (letter.collected) continue;
+            const y = letter.baseY + Math.sin(game.time * 2 + letter.phase) * 6;
+            const tilt = Math.sin(game.time * 1.3 + letter.phase) * 0.06;
+            const pulse = 1 + Math.sin(game.time * 3 + letter.phase) * 0.04;
+
+            ctx.save();
+            ctx.translate(letter.x, y);
+            ctx.rotate(tilt);
+            ctx.scale(pulse, pulse);
+
+            const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 48);
+            halo.addColorStop(0, 'rgba(255, 236, 150, 0.55)');
+            halo.addColorStop(1, 'rgba(255, 236, 150, 0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(0, 0, 48, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.shadowColor = 'rgba(255, 214, 90, 0.9)';
+            ctx.shadowBlur = 20;
+            const tile = ctx.createLinearGradient(0, -26, 0, 26);
+            tile.addColorStop(0, '#fff6cf');
+            tile.addColorStop(1, '#ffc94d');
+            ctx.fillStyle = tile;
+            roundRect(-21, -26, 42, 52, 12);
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+
+            ctx.fillStyle = '#3f2d00';
+            ctx.font = '900 30px "Segoe UI", system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(letter.char, 0, 2);
+            ctx.restore();
+        }
+    }
+
+    function drawParticles() {
+        for (const particle of game.particles) {
+            const alpha = Math.max(0, Math.min(1, particle.life / particle.maxLife));
+            ctx.fillStyle = 'rgba(' + particle.color + ',' + (alpha * 0.85).toFixed(3) + ')';
+            ctx.beginPath();
+            ctx.arc(particle.x, particle.y, particle.size * alpha, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    function drawShadow(p) {
+        const height = Math.max(0, GROUND_Y - p.y);
+        const scale = Math.max(0.45, 1 - height / 420);
+        ctx.save();
+        ctx.translate(p.x, GROUND_Y + 4);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = 'rgba(18, 45, 22, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 38, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawLeg(angle, side) {
+        ctx.save();
+        ctx.translate(side * 9, -46);
+        ctx.rotate(angle);
+
+        ctx.fillStyle = '#2f4f7a';
+        roundRect(-7.5, -2, 15, 21, 7);
+        ctx.fill();
+
+        ctx.strokeStyle = '#efc09a';
+        ctx.lineWidth = 9;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 14);
+        ctx.lineTo(0, 34);
+        ctx.stroke();
+
+        ctx.fillStyle = '#25313f';
+        roundRect(-5, 31, 18, 11, 5);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawArm(angle, side, airborne) {
+        ctx.save();
+        ctx.translate(side * 20, -88);
+        ctx.rotate(airborne ? side * 2.4 : angle);
+
+        ctx.strokeStyle = '#e07a2e';
+        ctx.lineWidth = 11;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 15);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#efc09a';
+        ctx.lineWidth = 8.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 14);
+        ctx.lineTo(0, 30);
+        ctx.stroke();
+
+        ctx.fillStyle = '#efc09a';
+        ctx.beginPath();
+        ctx.arc(0, 32, 5.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawHead(bob) {
+        ctx.save();
+        ctx.translate(0, -106 - bob * 0.6);
+
+        // Шея
+        ctx.fillStyle = '#e8b58c';
+        roundRect(-7, -6, 14, 14, 5);
+        ctx.fill();
+
+        // Волосы
+        ctx.fillStyle = '#4a3527';
+        ctx.beginPath();
+        ctx.ellipse(0, -5, 22, 19, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Лицо
+        ctx.fillStyle = '#f4c9a4';
+        ctx.beginPath();
+        ctx.ellipse(1, 3, 18.5, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ухо
+        ctx.beginPath();
+        ctx.arc(-16, 4, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Чёлка
+        ctx.fillStyle = '#4a3527';
+        ctx.beginPath();
+        ctx.ellipse(2, -9, 17, 9, -0.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Глаза
+        ctx.fillStyle = '#2b2118';
+        ctx.beginPath();
+        ctx.arc(-5.5, 3, 2.1, 0, Math.PI * 2);
+        ctx.arc(7, 3, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Улыбка
+        ctx.strokeStyle = '#a06440';
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(1, 8, 6.4, 0.25 * Math.PI, 0.75 * Math.PI);
+        ctx.stroke();
+
+        // Румянец
+        ctx.fillStyle = 'rgba(230, 130, 110, 0.35)';
+        ctx.beginPath();
+        ctx.arc(-9, 10, 3.4, 0, Math.PI * 2);
+        ctx.arc(12, 10, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    function drawPlayer() {
+        const p = game.player;
+        const walking = p.onGround && Math.abs(p.vx) > 24;
+        const swing = walking ? Math.sin(p.walkPhase) : 0;
+        const bob = walking ? Math.abs(Math.sin(p.walkPhase)) * 2.2 : Math.sin(game.time * 1.6) * 1.3;
+        const airborne = !p.onGround;
+
+        drawShadow(p);
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(p.facing, 1);
+
+        // Задняя рука
+        drawArm(-swing * 0.7, -1, airborne);
+
+        // Ноги
+        const legSwing = walking ? swing * 0.55 : 0;
+        drawLeg(airborne ? 0.55 : legSwing, -1);
+        drawLeg(airborne ? -0.4 : -legSwing, 1);
+
+        ctx.save();
+        ctx.translate(0, -bob);
+
+        // Рюкзак
+        ctx.fillStyle = '#3f6b4f';
+        roundRect(-33, -94, 17, 38, 7);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(20, 45, 30, 0.4)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Туловище
+        const torso = ctx.createLinearGradient(-24, -100, 24, -44);
+        torso.addColorStop(0, '#f6b266');
+        torso.addColorStop(1, '#e07a2e');
+        ctx.fillStyle = torso;
+        roundRect(-23, -98, 46, 56, 16);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(120, 62, 12, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Воротник
+        ctx.fillStyle = '#f4c9a4';
+        ctx.beginPath();
+        ctx.moveTo(-8, -98);
+        ctx.lineTo(0, -88);
+        ctx.lineTo(8, -98);
+        ctx.closePath();
+        ctx.fill();
+
+        // Молния и карман
+        ctx.strokeStyle = 'rgba(120, 62, 12, 0.35)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, -88);
+        ctx.lineTo(0, -52);
+        ctx.stroke();
+        roundRect(-10, -70, 20, 11, 4);
+        ctx.stroke();
+
+        // Лямка рюкзака
+        ctx.strokeStyle = '#2f513c';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-18, -94);
+        ctx.lineTo(4, -62);
+        ctx.stroke();
+
+        // Передняя рука
+        drawArm(swing * 0.7, 1, airborne);
+
+        // Голова
+        drawHead(bob);
+
+        ctx.restore();
+
+        // Пыль шагов рисуется частицами, здесь только лёгкое покачивание
+        ctx.restore();
+    }
+
+    function drawBanner() {
+        if (game.banner.time <= 0 || !game.banner.text) return;
+        const total = 2.4;
+        const alpha = Math.max(0, Math.min(1, (total - game.banner.time) * 5, game.banner.time * 1.4));
+        if (alpha <= 0) return;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(255, 200, 70, 0.8)';
+        ctx.shadowBlur = 24;
+        ctx.fillStyle = '#fff6cf';
+        ctx.font = '900 54px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(game.banner.text, W / 2, H * 0.3);
+        ctx.restore();
+    }
+
+    function render() {
+        ctx.clearRect(0, 0, W, H);
+        drawPollen();
+        drawLetters();
+        drawParticles();
+        if (game.player) drawPlayer();
+        drawBanner();
+    }
+
+    // --- Интерфейс ---
+
+    let hudCache = { score: -1, best: -1 };
+
+    function syncHud() {
+        if (hudCache.score !== game.score) {
+            scoreEl.textContent = String(game.score);
+            hudCache.score = game.score;
+        }
+        const best = Math.max(game.best, game.score);
+        if (hudCache.best !== best) {
+            bestEl.textContent = String(best);
+            hudCache.best = best;
+        }
+    }
+
+    function showOverlay(kind) {
+        overlay.classList.remove('hidden');
+        if (kind === 'menu') {
+            titleEl.textContent = 'Olegs Word';
+            subtitleEl.textContent = 'Тихая прогулка по солнечному лугу. Собирайте буквы, которые висят над травой, и составляйте слова.';
+            statsEl.textContent = game.best > 0 ? 'Рекорд: ' + game.best + ' слов' : '';
+            actionBtn.textContent = 'Гулять';
+        } else if (kind === 'pause') {
+            titleEl.textContent = 'Пауза';
+            subtitleEl.textContent = 'Можно передохнуть и послушать луг.';
+            statsEl.textContent = 'Слов собрано: ' + game.score;
+            actionBtn.textContent = 'Продолжить';
+        }
+    }
+
+    // --- Ввод ---
+
+    actionBtn.addEventListener('click', () => {
+        if (game.state === 'paused') resume();
+        else start();
+    });
+
+    window.addEventListener('keydown', (event) => {
+        const code = event.code;
+
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+            event.preventDefault();
+        }
+
+        if ((code === 'Enter' || code === 'Space') && game.state === 'menu') {
+            start();
+            return;
+        }
+
+        game.keys.add(code);
+
+        if (code === 'KeyM') {
+            game.muted = !game.muted;
+        }
+        if (code === 'KeyP' || code === 'Escape') {
+            if (game.state === 'playing' || game.state === 'paused') {
+                event.preventDefault();
+                togglePause();
+            }
+        }
+        if (code === 'KeyR' && (game.state === 'playing' || game.state === 'paused')) {
+            start();
+        }
+        if ((code === 'Space' || code === 'KeyW' || code === 'ArrowUp') && game.state === 'playing') {
+            jump();
+        }
+    });
+
+    window.addEventListener('keyup', (event) => {
+        game.keys.delete(event.code);
+    });
+
+    window.addEventListener('blur', () => {
+        game.keys.clear();
+        if (game.state === 'playing') togglePause();
+    });
+
+    function toCanvasPoint(event) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: ((event.clientX - rect.left) / rect.width) * W,
+            y: ((event.clientY - rect.top) / rect.height) * H,
+        };
+    }
+
+    canvas.addEventListener('pointerdown', (event) => {
+        canvas.setPointerCapture(event.pointerId);
+        game.pointer = toCanvasPoint(event);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+        if (game.pointer) game.pointer = toCanvasPoint(event);
+    });
+    function releasePointer() {
+        game.pointer = null;
+    }
+    canvas.addEventListener('pointerup', releasePointer);
+    canvas.addEventListener('pointercancel', releasePointer);
+    canvas.addEventListener('pointerleave', releasePointer);
+
+    // Сенсорные кнопки
+    const touchRoot = document.getElementById('touch');
+    touchRoot.addEventListener('pointerdown', (event) => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        event.preventDefault();
+        if (button.dataset.jump) {
+            jump();
+            return;
+        }
+        const key = button.dataset.key;
+        if (key) game.keys.add(key);
+        button.setPointerCapture(event.pointerId);
+    });
+    function releaseTouch(event) {
+        const button = event.target.closest('button');
+        if (button && button.dataset.key) game.keys.delete(button.dataset.key);
+        game.keys.delete('ArrowLeft');
+        game.keys.delete('ArrowRight');
+    }
+    touchRoot.addEventListener('pointerup', releaseTouch);
+    touchRoot.addEventListener('pointercancel', releaseTouch);
+
+    // --- Цикл ---
+
+    let lastTime = performance.now();
+    let accumulator = 0;
+    const STEP = 1 / 60;
+
+    function frame(now) {
+        const delta = Math.min(0.1, (now - lastTime) / 1000);
+        lastTime = now;
+
+        if (game.state === 'playing') {
+            accumulator += delta;
+            let guard = 0;
+            while (accumulator >= STEP && guard < 10) {
+                update(STEP);
+                accumulator -= STEP;
+                guard += 1;
+            }
+            if (guard === 10) accumulator = 0;
+        } else {
+            accumulator = 0;
+            game.time += delta * 0.4;
+        }
+
+        render();
+        syncHud();
+        requestAnimationFrame(frame);
+    }
+
+    // Отладочный хук для автотестов
+    window.gameDebug = () => ({
+        state: game.state,
+        score: game.score,
+        best: game.best,
+        word: game.word,
+        collected: game.collected,
+        wordIndex: game.wordIndex,
+        letters: game.letters.map((letter) => ({
+            char: letter.char,
+            x: letter.x,
+            y: letter.baseY,
+            collected: letter.collected,
+        })),
+        player: game.player
+            ? { x: game.player.x, y: game.player.y, onGround: game.player.onGround }
+            : null,
+    });
+
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+    resetRun();
+    game.state = 'menu';
+    showOverlay('menu');
+    requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
