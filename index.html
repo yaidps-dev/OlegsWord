@@ -12,7 +12,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: radial-gradient(circle at 50% 0%, #24435a 0%, #08110d 70%);
+        background: radial-gradient(circle at 50% 0%, #23445c 0%, #08120d 70%);
         font-family: "Segoe UI", system-ui, sans-serif;
         overflow: hidden;
         user-select: none;
@@ -25,22 +25,19 @@
         aspect-ratio: 16 / 9;
         border-radius: 18px;
         overflow: hidden;
-        box-shadow: 0 26px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+        box-shadow: 0 26px 80px rgba(0, 0, 0, 0.66), 0 0 0 1px rgba(255, 255, 255, 0.08);
         background: #8bc9e8;
     }
 
-    /* Фото-фон: голубое небо, облака и зелёная трава */
-    #scene {
+    /* Небо: фото пользователя, вырезанное над горизонтом и сшитое в панораму */
+    #sky {
         position: absolute;
-        inset: 0;
-        background: #8bc9e8 url('assets/background.png') center / cover no-repeat;
-    }
-    #scene::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(180deg, rgba(4, 20, 35, 0.10), rgba(0, 0, 0, 0) 26%, rgba(0, 24, 8, 0.06) 100%);
-        pointer-events: none;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background: #8bc9e8 url('assets/sky.jpg') 0 0 / auto 100% repeat-x;
+        will-change: transform, background-position;
     }
 
     canvas {
@@ -50,134 +47,93 @@
         width: 100%;
         height: 100%;
         touch-action: none;
-        cursor: crosshair;
+        cursor: grab;
         z-index: 1;
     }
+    canvas.dragging { cursor: grabbing; }
 
-    /* --- Показатели --- */
-    #hud {
+    #vignette {
         position: absolute;
-        top: 14px;
-        left: 14px;
-        right: 14px;
-        display: grid;
-        grid-template-columns: 1fr auto 1fr;
-        align-items: start;
-        gap: 10px;
+        inset: 0;
+        z-index: 2;
         pointer-events: none;
-        z-index: 3;
-    }
-    .panel {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 13px;
-        border-radius: 12px;
-        background: rgba(8, 28, 20, 0.52);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        backdrop-filter: blur(7px);
-        color: #f4fff6;
-        font-size: clamp(12px, 1.15vw, 14px);
-        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
-    }
-    .panel.left { justify-self: start; }
-    .panel.right { justify-self: end; }
-    .label {
-        color: #a9d3b7;
-        text-transform: uppercase;
-        letter-spacing: 1.4px;
-        font-size: 0.76em;
-    }
-    .value {
-        font-weight: 800;
-        font-variant-numeric: tabular-nums;
-        font-size: 1.3em;
-        color: #ffe9a3;
-    }
-    .word-panel {
-        justify-self: center;
-        flex-direction: column;
-        gap: 4px;
-        padding: 8px 14px 10px;
-        background: rgba(8, 28, 20, 0.62);
-    }
-    .word-label {
-        color: #a9d3b7;
-        text-transform: uppercase;
-        letter-spacing: 2px;
-        font-size: 0.7em;
-    }
-    #word { display: flex; gap: 5px; }
-    .slot {
-        display: grid;
-        place-items: center;
-        width: clamp(20px, 2vw, 28px);
-        height: clamp(26px, 2.6vw, 36px);
-        border-radius: 7px;
-        background: rgba(255, 255, 255, 0.10);
-        border: 1px solid rgba(255, 255, 255, 0.20);
-        color: #eafff0;
-        font-weight: 800;
-        font-size: clamp(14px, 1.5vw, 18px);
-        transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
-    }
-    .slot.done {
-        background: linear-gradient(180deg, #fff1b8, #ffc84d);
-        border-color: rgba(255, 240, 170, 0.9);
-        color: #433000;
-        transform: translateY(-2px);
-        box-shadow: 0 0 14px rgba(255, 200, 70, 0.75);
+        background:
+            radial-gradient(circle at 50% 42%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.24) 100%),
+            linear-gradient(180deg, rgba(10, 30, 50, 0.06), rgba(0, 0, 0, 0) 30%, rgba(0, 20, 8, 0.10) 100%);
     }
 
-    /* --- Подсказка --- */
+    /* Точка в центре — чтобы взгляд было проще держать */
+    #dot {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 5px;
+        height: 5px;
+        margin: -2.5px 0 0 -2.5px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.38);
+        box-shadow: 0 0 6px rgba(0, 0, 0, 0.35);
+        z-index: 3;
+        pointer-events: none;
+    }
+
     .hint {
         position: absolute;
         left: 50%;
         bottom: 14px;
         transform: translateX(-50%);
-        padding: 6px 14px;
+        padding: 6px 15px;
         border-radius: 999px;
-        background: rgba(8, 28, 20, 0.45);
+        background: rgba(6, 24, 16, 0.42);
         border: 1px solid rgba(255, 255, 255, 0.12);
-        color: rgba(240, 255, 245, 0.85);
-        font-size: clamp(10px, 1.05vw, 13px);
-        letter-spacing: 0.4px;
+        color: rgba(240, 255, 245, 0.82);
+        font-size: clamp(10px, 1.02vw, 13px);
+        letter-spacing: 0.3px;
         white-space: nowrap;
         backdrop-filter: blur(6px);
         pointer-events: none;
         z-index: 3;
     }
+    .hint .touch-hint { display: none; }
+    @media (hover: none), (pointer: coarse) {
+        .hint { display: none; }
+    }
 
-    /* --- Сенсорные кнопки --- */
+    /* --- Сенсорное управление --- */
     #touch {
         position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 16px;
+        left: 18px;
+        bottom: 18px;
         display: none;
-        justify-content: center;
-        gap: 16px;
         z-index: 4;
+        pointer-events: none;
+    }
+    #touch .pad {
+        display: grid;
+        grid-template-columns: repeat(3, 56px);
+        grid-template-rows: repeat(2, 56px);
+        gap: 8px;
     }
     #touch button {
-        width: 62px;
-        height: 62px;
-        border-radius: 50%;
-        border: 1px solid rgba(255, 255, 255, 0.35);
-        background: rgba(8, 30, 20, 0.55);
+        pointer-events: auto;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.30);
+        background: rgba(6, 28, 18, 0.52);
         color: #f4fff6;
-        font-size: 22px;
+        font-size: 20px;
         font-family: inherit;
         font-weight: 800;
         backdrop-filter: blur(8px);
         touch-action: none;
         cursor: pointer;
     }
-    #touch button:active { transform: scale(0.94); background: rgba(20, 60, 40, 0.75); }
-    #touch .jump { width: 76px; }
+    #touch button:active { background: rgba(22, 68, 44, 0.78); transform: scale(0.96); }
+    #touch .up { grid-column: 2; grid-row: 1; }
+    #touch .left { grid-column: 1; grid-row: 2; }
+    #touch .down { grid-column: 2; grid-row: 2; }
+    #touch .right { grid-column: 3; grid-row: 2; }
     @media (hover: none), (pointer: coarse) {
-        #touch { display: flex; }
-        .hint { display: none; }
+        #touch { display: block; }
     }
 
     /* --- Оверлей --- */
@@ -188,11 +144,11 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 13px;
+        gap: 14px;
         padding: 24px;
         text-align: center;
-        background: radial-gradient(circle at 50% 38%, rgba(8, 30, 22, 0.62), rgba(3, 12, 8, 0.82));
-        backdrop-filter: blur(5px);
+        background: radial-gradient(circle at 50% 40%, rgba(6, 26, 18, 0.58), rgba(2, 10, 6, 0.84));
+        backdrop-filter: blur(7px);
         color: #fff;
         z-index: 5;
     }
@@ -206,19 +162,13 @@
         -webkit-background-clip: text;
         background-clip: text;
         -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 6px 22px rgba(255, 200, 80, 0.28));
+        filter: drop-shadow(0 6px 24px rgba(255, 200, 80, 0.30));
     }
     .subtitle {
-        max-width: 34em;
-        color: #d6ecdd;
+        max-width: 33em;
+        color: #d8edde;
         font-size: clamp(13px, 1.6vw, 18px);
         line-height: 1.55;
-    }
-    .stats {
-        min-height: 1.2em;
-        color: #ffe28a;
-        font-size: clamp(15px, 1.8vw, 20px);
-        font-weight: 700;
     }
     .controls {
         color: #a9c9b5;
@@ -260,33 +210,31 @@
 </head>
 <body>
 <div id="stage">
-    <div id="scene" aria-hidden="true"></div>
-    <canvas id="game" aria-label="Луг, по которому гуляет Олег"></canvas>
+    <div id="sky" aria-hidden="true"></div>
+    <canvas id="game" aria-label="Луг от первого лица"></canvas>
+    <div id="vignette" aria-hidden="true"></div>
+    <div id="dot" aria-hidden="true"></div>
 
-    <div id="hud">
-        <div class="panel left"><span class="label">Слова</span><span class="value" id="score">0</span></div>
-        <div class="panel word-panel">
-            <span class="word-label">Слово</span>
-            <div id="word"></div>
-        </div>
-        <div class="panel right"><span class="label">Рекорд</span><span class="value" id="best">0</span></div>
+    <div class="hint">
+        <span class="desktop-hint">WASD — идти · мышь или стрелки — осмотреться · Shift — бег · P — пауза</span>
+        <span class="touch-hint">Кнопки — идти · проведите пальцем — осмотреться</span>
     </div>
 
-    <div class="hint">A / D — идти · Пробел — прыжок · P — пауза</div>
-
     <div id="touch">
-        <button type="button" data-key="ArrowLeft" aria-label="Влево">◀</button>
-        <button type="button" class="jump" data-jump="1" aria-label="Прыжок">▲</button>
-        <button type="button" data-key="ArrowRight" aria-label="Вправо">▶</button>
+        <div class="pad">
+            <button type="button" class="up" data-move="KeyW" aria-label="Вперёд">▲</button>
+            <button type="button" class="left" data-move="KeyA" aria-label="Влево">◀</button>
+            <button type="button" class="down" data-move="KeyS" aria-label="Назад">▼</button>
+            <button type="button" class="right" data-move="KeyD" aria-label="Вправо">▶</button>
+        </div>
     </div>
 
     <div id="overlay" class="overlay">
         <h1 id="title">Olegs Word</h1>
-        <p class="subtitle" id="subtitle">Тихая прогулка по солнечному лугу. Собирайте буквы, которые висят над травой, и составляйте слова.</p>
-        <p class="stats" id="stats"></p>
+        <p class="subtitle" id="subtitle">Тихая прогулка по солнечному лугу от первого лица. Голубое небо, облака и трава — можно просто идти и смотреть вокруг.</p>
         <p class="controls">
-            <kbd>A</kbd><kbd>D</kbd> или стрелки — идти ·
-            <kbd>Space</kbd> — прыжок · <kbd>P</kbd> — пауза · <kbd>M</kbd> — звук
+            <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — идти · мышь или стрелки — осмотреться ·
+            <kbd>Shift</kbd> — бег · <kbd>P</kbd> — пауза · <kbd>M</kbd> — звук
         </p>
         <button id="action" type="button">Гулять</button>
     </div>
@@ -298,76 +246,78 @@
 
     const W = 1600;
     const H = 900;
-    const GROUND_Y = Math.round(H * 0.83);
-    const STORAGE_KEY = 'olegsword.best';
-    const WORDS = ['OLEG', 'GRASS', 'SKY', 'CLOUD', 'MEADOW', 'BREEZE', 'SUNSHINE'];
+    const TAU = Math.PI * 2;
+    const FOCAL = 1000;
+    const EYE_HEIGHT = 1.65;
+    const SKY_ASPECT = 5504 / 720;
+    const WALK_SPEED = 2.9;
+    const RUN_SPEED = 5.2;
+    const PITCH_LIMIT = 0.28;
 
+    const stage = document.getElementById('stage');
+    const sky = document.getElementById('sky');
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
     const overlay = document.getElementById('overlay');
     const titleEl = document.getElementById('title');
     const subtitleEl = document.getElementById('subtitle');
-    const statsEl = document.getElementById('stats');
     const actionBtn = document.getElementById('action');
-    const scoreEl = document.getElementById('score');
-    const bestEl = document.getElementById('best');
-    const wordEl = document.getElementById('word');
+    const touchRoot = document.getElementById('touch');
 
     const game = {
         state: 'menu', // menu | playing | paused
-        score: 0,
-        best: 0,
         muted: false,
-        wordIndex: 0,
-        word: '',
-        letters: [],
-        collected: 0,
-        keys: new Set(),
-        pointer: null,
-        player: null,
-        pollen: [],
-        particles: [],
-        banner: { text: '', time: 0 },
-        nextWordTimer: 0,
         time: 0,
+        cam: null,
+        keys: new Set(),
+        drag: null,
+        chirpTimer: 5,
     };
-
-    try {
-        game.best = Number(localStorage.getItem(STORAGE_KEY)) || 0;
-    } catch (err) {
-        game.best = 0;
-    }
 
     // --- Холст ---
 
     function resizeCanvas() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.round(W * dpr);
-        canvas.height = Math.round(H * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // Рисуем ровно столько пикселей, сколько занимает сцена на экране:
+        // на маленьком окне это заметно экономит заливку и штрихи.
+        const rect = stage.getBoundingClientRect();
+        const cssScale = rect.width > 0 ? rect.width / W : 1;
+        const scale = clamp(cssScale * (window.devicePixelRatio || 1), 0.75, 2);
+        canvas.width = Math.round(W * scale);
+        canvas.height = Math.round(H * scale);
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
     }
 
     // --- Звук ---
 
     let audioCtx = null;
 
-    function beep(freq, duration, type, volume, delay) {
-        if (game.muted) return;
+    function getAudio() {
+        if (game.muted) return null;
         try {
             if (!audioCtx) {
                 const Ctor = window.AudioContext || window.webkitAudioContext;
-                if (!Ctor) return;
+                if (!Ctor) return null;
                 audioCtx = new Ctor();
             }
             if (audioCtx.state === 'suspended') audioCtx.resume();
-            const start = audioCtx.currentTime + (delay || 0);
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
+            return audioCtx;
+        } catch (err) {
+            return null;
+        }
+    }
+
+    function beep(freq, duration, type, volume, delay) {
+        const audio = getAudio();
+        if (!audio) return;
+        try {
+            const start = audio.currentTime + (delay || 0);
+            const osc = audio.createOscillator();
+            const gain = audio.createGain();
             osc.type = type || 'sine';
             osc.frequency.value = freq;
-            gain.gain.setValueAtTime(volume || 0.04, start);
+            gain.gain.setValueAtTime(volume || 0.03, start);
             gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-            osc.connect(gain).connect(audioCtx.destination);
+            osc.connect(gain).connect(audio.destination);
             osc.start(start);
             osc.stop(start + duration);
         } catch (err) {
@@ -375,64 +325,76 @@
         }
     }
 
-    // --- Персонаж и состояние ---
+    function grassStep() {
+        const audio = getAudio();
+        if (!audio) return;
+        try {
+            const length = Math.floor(audio.sampleRate * 0.09);
+            const buffer = audio.createBuffer(1, length, audio.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < length; i++) {
+                const t = i / length;
+                data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 3) * 0.5;
+            }
+            const source = audio.createBufferSource();
+            const filter = audio.createBiquadFilter();
+            const gain = audio.createGain();
+            filter.type = 'bandpass';
+            filter.frequency.value = 1500 + Math.random() * 700;
+            filter.Q.value = 0.8;
+            gain.gain.value = 0.035;
+            source.buffer = buffer;
+            source.connect(filter).connect(gain).connect(audio.destination);
+            source.start();
+        } catch (err) {
+            /* тишина */
+        }
+    }
 
-    function makePlayer() {
+    function chirp() {
+        const base = 1100 + Math.random() * 700;
+        beep(base, 0.06, 'sine', 0.012);
+        beep(base * 1.22, 0.05, 'sine', 0.010, 0.09);
+    }
+
+    // --- Камера ---
+
+    function makeCamera() {
         return {
-            x: W / 2,
-            y: GROUND_Y,
+            x: 0,
+            z: 0,
+            yaw: 0,
+            pitch: -0.02,
             vx: 0,
-            vy: 0,
-            onGround: true,
-            facing: 1,
+            vz: 0,
             walkPhase: 0,
             stepTimer: 0,
         };
     }
 
-    function makePollen() {
-        game.pollen.length = 0;
-        for (let i = 0; i < 42; i++) {
-            game.pollen.push({
-                x: Math.random() * W,
-                y: 120 + Math.random() * (H - 240),
-                r: 1.2 + Math.random() * 2.4,
-                alpha: 0.12 + Math.random() * 0.35,
-                drift: 8 + Math.random() * 20,
-                phase: Math.random() * Math.PI * 2,
-            });
-        }
-    }
-
-    function resetRun() {
-        game.score = 0;
-        game.wordIndex = 0;
-        game.player = makePlayer();
-        game.particles.length = 0;
-        game.pointer = null;
-        game.nextWordTimer = 0;
-        game.banner.text = '';
-        game.banner.time = 0;
+    function resetCamera() {
+        game.cam = makeCamera();
         game.time = 0;
+        game.chirpTimer = 4 + Math.random() * 5;
         game.keys.clear();
-        makePollen();
-        startWord(0);
-        syncHud();
+        game.drag = null;
     }
 
     function start() {
-        resetRun();
+        resetCamera();
         game.state = 'playing';
         overlay.classList.add('hidden');
+        canvas.classList.remove('dragging');
         requestAnimationFrame(() => canvas.focus());
-        beep(520, 0.09, 'triangle', 0.04);
+        beep(520, 0.09, 'triangle', 0.035);
     }
 
     function togglePause() {
         if (game.state === 'playing') {
             game.state = 'paused';
             game.keys.clear();
-            game.pointer = null;
+            game.drag = null;
+            canvas.classList.remove('dragging');
             showOverlay('pause');
         } else if (game.state === 'paused') {
             resume();
@@ -445,584 +407,262 @@
         requestAnimationFrame(() => canvas.focus());
     }
 
-    // --- Слова и буквы ---
-
-    function startWord(index) {
-        game.word = WORDS[index % WORDS.length];
-        game.collected = 0;
-        game.nextWordTimer = 0;
-        game.letters = buildLetters(game.word);
-        rebuildWordHud();
-    }
-
-    function buildLetters(word) {
-        const count = word.length;
-        const margin = 150;
-        const step = (W - margin * 2) / count;
-        const slots = [];
-        for (let i = 0; i < count; i++) slots.push(margin + step * (i + 0.5));
-
-        // Перемешиваем, чтобы буквы не лежали строго по порядку
-        for (let i = slots.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            const tmp = slots[i];
-            slots[i] = slots[j];
-            slots[j] = tmp;
-        }
-
-        const letters = [];
-        for (let i = 0; i < count; i++) {
-            const high = i % 2 === 1 || Math.random() < 0.3;
-            let x = slots[i] + (Math.random() - 0.5) * 34;
-            // Не роняем букву прямо на игрока
-            if (Math.abs(x - game.player.x) < 130) {
-                x += x < W / 2 ? 150 : -150;
-            }
-            x = Math.max(90, Math.min(W - 90, x));
-            letters.push({
-                char: word[i],
-                index: i,
-                x,
-                baseY: GROUND_Y - (high ? 170 + Math.random() * 28 : 64 + Math.random() * 44),
-                phase: Math.random() * Math.PI * 2,
-                collected: false,
-                el: null,
-            });
-        }
-        return letters;
-    }
-
-    function rebuildWordHud() {
-        wordEl.innerHTML = '';
-        for (const letter of game.letters) {
-            const slot = document.createElement('span');
-            slot.className = 'slot';
-            slot.textContent = letter.char;
-            wordEl.appendChild(slot);
-            letter.el = slot;
-        }
-    }
-
-    function collectLetter(letter, x, y) {
-        letter.collected = true;
-        if (letter.el) letter.el.classList.add('done');
-        game.collected += 1;
-
-        burst(x, y, 12, '255, 214, 90');
-        beep(560 + game.collected * 90, 0.08, 'sine', 0.04);
-
-        if (game.collected >= game.letters.length) {
-            completeWord();
-        }
-        syncHud();
-    }
-
-    function completeWord() {
-        game.score += 1;
-        if (game.score > game.best) {
-            game.best = game.score;
-            try {
-                localStorage.setItem(STORAGE_KEY, String(game.best));
-            } catch (err) {
-                /* приватный режим — рекорд просто не сохранится */
-            }
-        }
-        game.banner.text = '«' + game.word + '» собрано!';
-        game.banner.time = 2.4;
-        game.nextWordTimer = 2.0;
-        game.wordIndex += 1;
-
-        beep(659, 0.12, 'triangle', 0.045);
-        beep(880, 0.12, 'triangle', 0.045, 0.12);
-        beep(1175, 0.22, 'triangle', 0.045, 0.24);
-        syncHud();
-    }
-
-    function burst(x, y, count, rgb) {
-        for (let i = 0; i < count; i++) {
-            const angle = Math.random() * Math.PI * 2;
-            const speed = 40 + Math.random() * 170;
-            game.particles.push({
-                x,
-                y,
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed - 30,
-                life: 0.4 + Math.random() * 0.5,
-                maxLife: 0.9,
-                size: 2 + Math.random() * 3,
-                color: rgb,
-            });
-        }
-    }
-
     // --- Обновление ---
+
+    function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
+    }
 
     function update(dt) {
         game.time += dt;
 
-        updatePlayer(dt);
-        updateLetters(dt);
-        updateParticles(dt);
-        updatePollen(dt);
-
-        if (game.banner.time > 0) game.banner.time = Math.max(0, game.banner.time - dt);
-
-        if (game.nextWordTimer > 0) {
-            game.nextWordTimer -= dt;
-            if (game.nextWordTimer <= 0) {
-                startWord(game.wordIndex);
-            }
-        }
-    }
-
-    function jump() {
-        const p = game.player;
-        if (game.state !== 'playing' || !p || !p.onGround) return;
-        p.vy = -760;
-        p.onGround = false;
-        burst(p.x, p.y - 6, 5, '220, 240, 210');
-        beep(340, 0.08, 'triangle', 0.03);
-    }
-
-    function updatePlayer(dt) {
-        const p = game.player;
-
-        let dir = 0;
-        if (game.keys.has('ArrowLeft') || game.keys.has('KeyA')) dir -= 1;
-        if (game.keys.has('ArrowRight') || game.keys.has('KeyD')) dir += 1;
-
-        if (game.pointer) {
-            const dx = game.pointer.x - p.x;
-            if (Math.abs(dx) > 26) dir = Math.sign(dx);
-        }
-
-        if (dir !== 0) {
-            p.facing = dir;
-            p.vx += dir * 2800 * dt;
-        } else {
-            p.vx *= Math.exp(-11 * dt);
-            if (Math.abs(p.vx) < 4) p.vx = 0;
-        }
-
-        const maxSpeed = 360;
-        p.vx = Math.max(-maxSpeed, Math.min(maxSpeed, p.vx));
-
-        p.x += p.vx * dt;
-        if (p.x < 70) { p.x = 70; p.vx = Math.max(0, p.vx); }
-        if (p.x > W - 70) { p.x = W - 70; p.vx = Math.min(0, p.vx); }
-
-        if (!p.onGround) {
-            p.vy += 2100 * dt;
-            p.y += p.vy * dt;
-            if (p.y >= GROUND_Y) {
-                p.y = GROUND_Y;
-                p.vy = 0;
-                p.onGround = true;
-                burst(p.x, p.y - 4, 6, '215, 235, 205');
-                beep(130, 0.07, 'sine', 0.025);
-            }
-        }
-
-        if (p.onGround && Math.abs(p.vx) > 24) {
-            p.walkPhase += Math.abs(p.vx) * dt * 0.062;
-            p.stepTimer -= dt;
-            if (p.stepTimer <= 0) {
-                p.stepTimer = 0.26;
-                burst(p.x - p.facing * 8, p.y - 4, 3, '214, 228, 198');
+        if (game.state === 'playing') {
+            updateCamera(dt);
+            game.chirpTimer -= dt;
+            if (game.chirpTimer <= 0) {
+                game.chirpTimer = 7 + Math.random() * 9;
+                chirp();
             }
         } else {
-            p.walkPhase += dt * 1.4;
+            // В меню камера медленно осматривает луг
+            game.cam.yaw += dt * 0.035;
+            game.cam.pitch = -0.02 + Math.sin(game.time * 0.45) * 0.012;
         }
     }
 
-    function updateLetters(dt) {
-        const p = game.player;
-        const chestY = p.y - 70;
+    function updateCamera(dt) {
+        const c = game.cam;
 
-        for (const letter of game.letters) {
-            if (letter.collected) continue;
-            const y = letter.baseY + Math.sin(game.time * 2 + letter.phase) * 6;
-            const dx = letter.x - p.x;
-            const dy = y - chestY;
-            if (dx * dx + dy * dy < 74 * 74) {
-                collectLetter(letter, letter.x, y);
-            }
-        }
-    }
+        const turn = (game.keys.has('ArrowRight') ? 1 : 0) - (game.keys.has('ArrowLeft') ? 1 : 0);
+        c.yaw += turn * 1.7 * dt;
 
-    function updateParticles(dt) {
-        for (let i = game.particles.length - 1; i >= 0; i--) {
-            const particle = game.particles[i];
-            particle.life -= dt;
-            if (particle.life <= 0) {
-                game.particles.splice(i, 1);
-                continue;
-            }
-            particle.vy += 90 * dt;
-            particle.x += particle.vx * dt;
-            particle.y += particle.vy * dt;
-            const damping = Math.exp(-2.6 * dt);
-            particle.vx *= damping;
-            particle.vy *= damping;
-        }
-    }
+        const look = (game.keys.has('ArrowUp') ? 1 : 0) - (game.keys.has('ArrowDown') ? 1 : 0);
+        c.pitch = clamp(c.pitch + look * 1.1 * dt, -PITCH_LIMIT, PITCH_LIMIT);
 
-    function updatePollen(dt) {
-        for (const mote of game.pollen) {
-            mote.x += Math.sin(game.time * 0.7 + mote.phase) * mote.drift * dt;
-            mote.y -= (6 + mote.drift * 0.3) * dt;
-            if (mote.y < 80) {
-                mote.y = H - 120 - Math.random() * 60;
-                mote.x = Math.random() * W;
+        let forward = 0;
+        let strafe = 0;
+        if (game.keys.has('KeyW')) forward += 1;
+        if (game.keys.has('KeyS')) forward -= 1;
+        if (game.keys.has('KeyD')) strafe += 1;
+        if (game.keys.has('KeyA')) strafe -= 1;
+
+        const length = Math.hypot(forward, strafe) || 1;
+        forward /= length;
+        strafe /= length;
+
+        const running = game.keys.has('ShiftLeft') || game.keys.has('ShiftRight');
+        const speed = running ? RUN_SPEED : WALK_SPEED;
+
+        const targetVx = (forward * Math.sin(c.yaw) + strafe * Math.cos(c.yaw)) * speed;
+        const targetVz = (forward * Math.cos(c.yaw) - strafe * Math.sin(c.yaw)) * speed;
+        const smooth = 1 - Math.exp(-10 * dt);
+        c.vx += (targetVx - c.vx) * smooth;
+        c.vz += (targetVz - c.vz) * smooth;
+
+        c.x += c.vx * dt;
+        c.z += c.vz * dt;
+
+        const actualSpeed = Math.hypot(c.vx, c.vz);
+        c.walkPhase += actualSpeed * dt * 2.6;
+
+        if (actualSpeed > 0.6) {
+            c.stepTimer -= dt;
+            if (c.stepTimer <= 0) {
+                c.stepTimer = running ? 0.32 : 0.46;
+                grassStep();
             }
-            if (mote.x < -10) mote.x = W + 10;
-            if (mote.x > W + 10) mote.x = -10;
+        } else {
+            c.stepTimer = 0;
         }
     }
 
     // --- Отрисовка ---
 
-    function roundRect(x, y, w, h, r) {
-        ctx.beginPath();
-        if (ctx.roundRect) {
-            ctx.roundRect(x, y, w, h, r);
-            return;
+    function updateSky(horizonY) {
+        const stageHeight = stage.clientHeight || H;
+        const horizonCss = (horizonY / H) * stageHeight;
+        sky.style.transform = 'translateY(' + (horizonCss - stageHeight).toFixed(2) + 'px)';
+
+        const panWidth = Math.max(1, stageHeight * SKY_ASPECT);
+        let offset = (-game.cam.yaw / TAU) * panWidth;
+        offset = ((offset % panWidth) + panWidth) % panWidth;
+        sky.style.backgroundPositionX = offset.toFixed(2) + 'px';
+    }
+
+    function hash(ix, iz) {
+        let h = Math.imul(ix, 374761393) + Math.imul(iz, 668265263);
+        h = Math.imul(h ^ (h >>> 13), 1274126177);
+        return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+    }
+
+    function drawGround(horizonY, cam) {
+        const top = Math.floor(horizonY) - 1;
+        const ground = ctx.createLinearGradient(0, top, 0, H);
+        ground.addColorStop(0, '#86ad58');
+        ground.addColorStop(0.22, '#679a3f');
+        ground.addColorStop(0.55, '#4f822d');
+        ground.addColorStop(1, '#3a6b21');
+        ctx.fillStyle = ground;
+        ctx.fillRect(0, top, W, H - top + 2);
+
+        // Дымка на горизонте
+        const haze = ctx.createLinearGradient(0, top, 0, top + 100);
+        haze.addColorStop(0, 'rgba(226, 242, 236, 0.55)');
+        haze.addColorStop(1, 'rgba(226, 242, 236, 0)');
+        ctx.fillStyle = haze;
+        ctx.fillRect(0, top, W, 100);
+
+        const cos = Math.cos(cam.yaw);
+        const sin = Math.sin(cam.yaw);
+        const tufts = [];
+
+        const layers = [
+            { radius: 25, cell: 2.8, near: false },
+            { radius: 10, cell: 1.3, near: true },
+        ];
+
+        for (const layer of layers) {
+            const minX = Math.floor((cam.x - layer.radius) / layer.cell);
+            const maxX = Math.ceil((cam.x + layer.radius) / layer.cell);
+            const minZ = Math.floor((cam.z - layer.radius) / layer.cell);
+            const maxZ = Math.ceil((cam.z + layer.radius) / layer.cell);
+            const radius2 = layer.radius * layer.radius;
+
+            for (let ix = minX; ix <= maxX; ix++) {
+                for (let iz = minZ; iz <= maxZ; iz++) {
+                    const h1 = hash(ix, iz);
+                    const h2 = hash(ix + 911, iz - 337);
+                    const h3 = hash(ix - 53, iz + 71);
+
+                    const wx = (ix + 0.18 + h1 * 0.64) * layer.cell;
+                    const wz = (iz + 0.18 + h2 * 0.64) * layer.cell;
+                    const dx = wx - cam.x;
+                    const dz = wz - cam.z;
+                    const dist2 = dx * dx + dz * dz;
+                    if (dist2 > radius2) continue;
+
+                    const camX = dx * cos - dz * sin;
+                    const camZ = dx * sin + dz * cos;
+                    if (camZ < 0.7) continue;
+
+                    const sx = W / 2 + (camX / camZ) * FOCAL;
+                    if (sx < -70 || sx > W + 70) continue;
+
+                    const sy = horizonY + (EYE_HEIGHT / camZ) * FOCAL;
+                    const scale = FOCAL / camZ;
+                    const height = (0.32 + h3 * 0.55) * (layer.near ? 1.12 : 1);
+                    const topY = sy - height * scale;
+                    if (topY > H + 50) continue;
+                    if (sy < horizonY - 3) continue;
+
+                    const t = clamp((camZ - 1.5) / layer.radius, 0, 1);
+                    tufts.push({
+                        sx,
+                        sy,
+                        scale,
+                        height,
+                        phase: h1 * TAU,
+                        lean: (h2 - 0.5) * 0.55,
+                        hue: 95 + h3 * 14,
+                        sat: 38 + h1 * 16,
+                        light: 33 + t * 12 + h2 * 5,
+                        alpha: 0.94 - t * 0.3,
+                        blades: layer.near ? 3 : 1,
+                        flower: layer.near && h3 < 0.11 && camZ > 2 && camZ < 14,
+                    });
+                }
+            }
         }
-        ctx.moveTo(x + r, y);
-        ctx.arcTo(x + w, y, x + w, y + h, r);
-        ctx.arcTo(x + w, y + h, x, y + h, r);
-        ctx.arcTo(x, y + h, x, y, r);
-        ctx.arcTo(x, y, x + w, y, r);
-        ctx.closePath();
-    }
 
-    function drawPollen() {
-        for (const mote of game.pollen) {
-            const twinkle = 0.55 + 0.45 * Math.sin(game.time * 1.6 + mote.phase);
-            ctx.fillStyle = 'rgba(255, 250, 220, ' + (mote.alpha * twinkle).toFixed(3) + ')';
-            ctx.beginPath();
-            ctx.arc(mote.x, mote.y, mote.r, 0, Math.PI * 2);
-            ctx.fill();
+        tufts.sort((a, b) => a.sy - b.sy);
+
+        for (const tuft of tufts) {
+            drawTuft(tuft, cam);
         }
     }
 
-    function drawLetters() {
-        for (const letter of game.letters) {
-            if (letter.collected) continue;
-            const y = letter.baseY + Math.sin(game.time * 2 + letter.phase) * 6;
-            const tilt = Math.sin(game.time * 1.3 + letter.phase) * 0.06;
-            const pulse = 1 + Math.sin(game.time * 3 + letter.phase) * 0.04;
+    function drawTuft(tuft, cam) {
+        const sway = Math.sin(game.time * 1.6 + tuft.phase) * tuft.scale * 0.018;
+        const bladeHeight = tuft.height * tuft.scale;
+        const count = tuft.blades;
+        let tallestX = tuft.sx;
+        let tallestY = tuft.sy;
 
-            ctx.save();
-            ctx.translate(letter.x, y);
-            ctx.rotate(tilt);
-            ctx.scale(pulse, pulse);
-
-            const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 48);
-            halo.addColorStop(0, 'rgba(255, 236, 150, 0.55)');
-            halo.addColorStop(1, 'rgba(255, 236, 150, 0)');
-            ctx.fillStyle = halo;
-            ctx.beginPath();
-            ctx.arc(0, 0, 48, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.shadowColor = 'rgba(255, 214, 90, 0.9)';
-            ctx.shadowBlur = 20;
-            const tile = ctx.createLinearGradient(0, -26, 0, 26);
-            tile.addColorStop(0, '#fff6cf');
-            tile.addColorStop(1, '#ffc94d');
-            ctx.fillStyle = tile;
-            roundRect(-21, -26, 42, 52, 12);
-            ctx.fill();
-
-            ctx.shadowBlur = 0;
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
-            ctx.lineWidth = 1.6;
-            ctx.stroke();
-
-            ctx.fillStyle = '#3f2d00';
-            ctx.font = '900 30px "Segoe UI", system-ui, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(letter.char, 0, 2);
-            ctx.restore();
-        }
-    }
-
-    function drawParticles() {
-        for (const particle of game.particles) {
-            const alpha = Math.max(0, Math.min(1, particle.life / particle.maxLife));
-            ctx.fillStyle = 'rgba(' + particle.color + ',' + (alpha * 0.85).toFixed(3) + ')';
-            ctx.beginPath();
-            ctx.arc(particle.x, particle.y, particle.size * alpha, 0, Math.PI * 2);
-            ctx.fill();
-        }
-    }
-
-    function drawShadow(p) {
-        const height = Math.max(0, GROUND_Y - p.y);
-        const scale = Math.max(0.45, 1 - height / 420);
-        ctx.save();
-        ctx.translate(p.x, GROUND_Y + 4);
-        ctx.scale(scale, scale);
-        ctx.fillStyle = 'rgba(18, 45, 22, 0.28)';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 38, 12, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-    }
-
-    function drawLeg(angle, side) {
-        ctx.save();
-        ctx.translate(side * 9, -46);
-        ctx.rotate(angle);
-
-        ctx.fillStyle = '#2f4f7a';
-        roundRect(-7.5, -2, 15, 21, 7);
-        ctx.fill();
-
-        ctx.strokeStyle = '#efc09a';
-        ctx.lineWidth = 9;
         ctx.lineCap = 'round';
+        ctx.strokeStyle = 'hsla(' + tuft.hue.toFixed(1) + ', ' + tuft.sat.toFixed(1) + '%, ' + tuft.light.toFixed(1) + '%, ' + tuft.alpha.toFixed(2) + ')';
+        ctx.lineWidth = Math.max(1, tuft.scale * 0.013);
         ctx.beginPath();
-        ctx.moveTo(0, 14);
-        ctx.lineTo(0, 34);
+        for (let i = 0; i < count; i++) {
+            const offset = (i - (count - 1) / 2) * tuft.scale * 0.028;
+            const bx = tuft.sx + offset;
+            const lean = tuft.lean + (i - (count - 1) / 2) * 0.16;
+            const h = bladeHeight * (0.82 + i * 0.09);
+            const tipX = bx + lean * h + sway;
+            const tipY = tuft.sy - h;
+
+            ctx.moveTo(bx, tuft.sy);
+            ctx.quadraticCurveTo(
+                bx + lean * h * 0.25 + sway * 0.4,
+                tuft.sy - h * 0.55,
+                tipX,
+                tipY
+            );
+
+            if (i === count - 1) {
+                tallestX = tipX;
+                tallestY = tipY;
+            }
+        }
         ctx.stroke();
 
-        ctx.fillStyle = '#25313f';
-        roundRect(-5, 31, 18, 11, 5);
-        ctx.fill();
-        ctx.restore();
-    }
-
-    function drawArm(angle, side, airborne) {
-        ctx.save();
-        ctx.translate(side * 20, -88);
-        ctx.rotate(airborne ? side * 2.4 : angle);
-
-        ctx.strokeStyle = '#e07a2e';
-        ctx.lineWidth = 11;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(0, 15);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#efc09a';
-        ctx.lineWidth = 8.5;
-        ctx.beginPath();
-        ctx.moveTo(0, 14);
-        ctx.lineTo(0, 30);
-        ctx.stroke();
-
-        ctx.fillStyle = '#efc09a';
-        ctx.beginPath();
-        ctx.arc(0, 32, 5.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-    }
-
-    function drawHead(bob) {
-        ctx.save();
-        ctx.translate(0, -106 - bob * 0.6);
-
-        // Шея
-        ctx.fillStyle = '#e8b58c';
-        roundRect(-7, -6, 14, 14, 5);
-        ctx.fill();
-
-        // Волосы
-        ctx.fillStyle = '#4a3527';
-        ctx.beginPath();
-        ctx.ellipse(0, -5, 22, 19, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Лицо
-        ctx.fillStyle = '#f4c9a4';
-        ctx.beginPath();
-        ctx.ellipse(1, 3, 18.5, 16, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Ухо
-        ctx.beginPath();
-        ctx.arc(-16, 4, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Чёлка
-        ctx.fillStyle = '#4a3527';
-        ctx.beginPath();
-        ctx.ellipse(2, -9, 17, 9, -0.08, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Глаза
-        ctx.fillStyle = '#2b2118';
-        ctx.beginPath();
-        ctx.arc(-5.5, 3, 2.1, 0, Math.PI * 2);
-        ctx.arc(7, 3, 2.1, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Улыбка
-        ctx.strokeStyle = '#a06440';
-        ctx.lineWidth = 1.8;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(1, 8, 6.4, 0.25 * Math.PI, 0.75 * Math.PI);
-        ctx.stroke();
-
-        // Румянец
-        ctx.fillStyle = 'rgba(230, 130, 110, 0.35)';
-        ctx.beginPath();
-        ctx.arc(-9, 10, 3.4, 0, Math.PI * 2);
-        ctx.arc(12, 10, 3.4, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.restore();
-    }
-
-    function drawPlayer() {
-        const p = game.player;
-        const walking = p.onGround && Math.abs(p.vx) > 24;
-        const swing = walking ? Math.sin(p.walkPhase) : 0;
-        const bob = walking ? Math.abs(Math.sin(p.walkPhase)) * 2.2 : Math.sin(game.time * 1.6) * 1.3;
-        const airborne = !p.onGround;
-
-        drawShadow(p);
-
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.scale(p.facing, 1);
-
-        // Задняя рука
-        drawArm(-swing * 0.7, -1, airborne);
-
-        // Ноги
-        const legSwing = walking ? swing * 0.55 : 0;
-        drawLeg(airborne ? 0.55 : legSwing, -1);
-        drawLeg(airborne ? -0.4 : -legSwing, 1);
-
-        ctx.save();
-        ctx.translate(0, -bob);
-
-        // Рюкзак
-        ctx.fillStyle = '#3f6b4f';
-        roundRect(-33, -94, 17, 38, 7);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(20, 45, 30, 0.4)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        // Туловище
-        const torso = ctx.createLinearGradient(-24, -100, 24, -44);
-        torso.addColorStop(0, '#f6b266');
-        torso.addColorStop(1, '#e07a2e');
-        ctx.fillStyle = torso;
-        roundRect(-23, -98, 46, 56, 16);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(120, 62, 12, 0.35)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        // Воротник
-        ctx.fillStyle = '#f4c9a4';
-        ctx.beginPath();
-        ctx.moveTo(-8, -98);
-        ctx.lineTo(0, -88);
-        ctx.lineTo(8, -98);
-        ctx.closePath();
-        ctx.fill();
-
-        // Молния и карман
-        ctx.strokeStyle = 'rgba(120, 62, 12, 0.35)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(0, -88);
-        ctx.lineTo(0, -52);
-        ctx.stroke();
-        roundRect(-10, -70, 20, 11, 4);
-        ctx.stroke();
-
-        // Лямка рюкзака
-        ctx.strokeStyle = '#2f513c';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(-18, -94);
-        ctx.lineTo(4, -62);
-        ctx.stroke();
-
-        // Передняя рука
-        drawArm(swing * 0.7, 1, airborne);
-
-        // Голова
-        drawHead(bob);
-
-        ctx.restore();
-
-        // Пыль шагов рисуется частицами, здесь только лёгкое покачивание
-        ctx.restore();
-    }
-
-    function drawBanner() {
-        if (game.banner.time <= 0 || !game.banner.text) return;
-        const total = 2.4;
-        const alpha = Math.max(0, Math.min(1, (total - game.banner.time) * 5, game.banner.time * 1.4));
-        if (alpha <= 0) return;
-
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.shadowColor = 'rgba(255, 200, 70, 0.8)';
-        ctx.shadowBlur = 24;
-        ctx.fillStyle = '#fff6cf';
-        ctx.font = '900 54px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText(game.banner.text, W / 2, H * 0.3);
-        ctx.restore();
+        if (tuft.flower) {
+            const radius = clamp(tuft.scale * 0.055, 1.6, 8);
+            ctx.fillStyle = 'rgba(255, 253, 240, 0.94)';
+            for (let p = 0; p < 5; p++) {
+                const angle = (p / 5) * TAU + tuft.phase;
+                ctx.beginPath();
+                ctx.arc(
+                    tallestX + Math.cos(angle) * radius,
+                    tallestY + Math.sin(angle) * radius * 0.8,
+                    radius * 0.7,
+                    0,
+                    TAU
+                );
+                ctx.fill();
+            }
+            ctx.fillStyle = 'rgba(255, 204, 70, 0.95)';
+            ctx.beginPath();
+            ctx.arc(tallestX, tallestY, radius * 0.55, 0, TAU);
+            ctx.fill();
+        }
     }
 
     function render() {
+        const cam = game.cam;
+        const actualSpeed = Math.hypot(cam.vx, cam.vz);
+        const moving = game.state === 'playing' && actualSpeed > 0.35;
+        const bob = moving
+            ? Math.sin(cam.walkPhase * 2) * 3.6 * Math.min(1, actualSpeed / WALK_SPEED)
+            : Math.sin(game.time * 1.3) * 1.0;
+
+        const horizonY = H * 0.5 + cam.pitch * FOCAL + bob;
+        updateSky(horizonY);
+
         ctx.clearRect(0, 0, W, H);
-        drawPollen();
-        drawLetters();
-        drawParticles();
-        if (game.player) drawPlayer();
-        drawBanner();
+        drawGround(horizonY, cam);
     }
 
     // --- Интерфейс ---
-
-    let hudCache = { score: -1, best: -1 };
-
-    function syncHud() {
-        if (hudCache.score !== game.score) {
-            scoreEl.textContent = String(game.score);
-            hudCache.score = game.score;
-        }
-        const best = Math.max(game.best, game.score);
-        if (hudCache.best !== best) {
-            bestEl.textContent = String(best);
-            hudCache.best = best;
-        }
-    }
-
-    function pluralWords(n) {
-        const mod10 = n % 10;
-        const mod100 = n % 100;
-        if (mod10 === 1 && mod100 !== 11) return 'слово';
-        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'слова';
-        return 'слов';
-    }
 
     function showOverlay(kind) {
         overlay.classList.remove('hidden');
         if (kind === 'menu') {
             titleEl.textContent = 'Olegs Word';
-            subtitleEl.textContent = 'Тихая прогулка по солнечному лугу. Собирайте буквы, которые висят над травой, и составляйте слова.';
-            statsEl.textContent = game.best > 0 ? 'Рекорд: ' + game.best + ' ' + pluralWords(game.best) : '';
+            subtitleEl.textContent = 'Тихая прогулка по солнечному лугу от первого лица. Голубое небо, облака и трава — можно просто идти и смотреть вокруг.';
             actionBtn.textContent = 'Гулять';
         } else if (kind === 'pause') {
             titleEl.textContent = 'Пауза';
-            subtitleEl.textContent = 'Можно передохнуть и послушать луг.';
-            statsEl.textContent = 'Слов собрано: ' + game.score;
+            subtitleEl.textContent = 'Луг подождёт. Можно передохнуть.';
             actionBtn.textContent = 'Продолжить';
         }
     }
@@ -1060,9 +700,6 @@
         if (code === 'KeyR' && (game.state === 'playing' || game.state === 'paused')) {
             start();
         }
-        if ((code === 'Space' || code === 'KeyW' || code === 'ArrowUp') && game.state === 'playing') {
-            jump();
-        }
     });
 
     window.addEventListener('keyup', (event) => {
@@ -1071,50 +708,58 @@
 
     window.addEventListener('blur', () => {
         game.keys.clear();
+        game.drag = null;
+        canvas.classList.remove('dragging');
         if (game.state === 'playing') togglePause();
     });
 
-    function toCanvasPoint(event) {
-        const rect = canvas.getBoundingClientRect();
-        return {
-            x: ((event.clientX - rect.left) / rect.width) * W,
-            y: ((event.clientY - rect.top) / rect.height) * H,
-        };
-    }
-
+    // Осмотреться мышью или пальцем
     canvas.addEventListener('pointerdown', (event) => {
+        if (game.state !== 'playing') return;
+        game.drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
         canvas.setPointerCapture(event.pointerId);
-        game.pointer = toCanvasPoint(event);
+        canvas.classList.add('dragging');
     });
-    canvas.addEventListener('pointermove', (event) => {
-        if (game.pointer) game.pointer = toCanvasPoint(event);
-    });
-    function releasePointer() {
-        game.pointer = null;
-    }
-    canvas.addEventListener('pointerup', releasePointer);
-    canvas.addEventListener('pointercancel', releasePointer);
-    canvas.addEventListener('pointerleave', releasePointer);
 
-    // Сенсорные кнопки
-    const touchRoot = document.getElementById('touch');
+    canvas.addEventListener('pointermove', (event) => {
+        if (!game.drag || game.drag.id !== event.pointerId) return;
+        const dx = event.clientX - game.drag.x;
+        const dy = event.clientY - game.drag.y;
+        game.drag.x = event.clientX;
+        game.drag.y = event.clientY;
+
+        game.cam.yaw += dx * 0.0034;
+        game.cam.pitch = clamp(game.cam.pitch - dy * 0.0026, -PITCH_LIMIT, PITCH_LIMIT);
+    });
+
+    function endDrag(event) {
+        if (game.drag && game.drag.id === event.pointerId) {
+            game.drag = null;
+            canvas.classList.remove('dragging');
+        }
+    }
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('pointerleave', endDrag);
+
+    // Сенсорные кнопки движения
+    const touchKeys = new Map();
     touchRoot.addEventListener('pointerdown', (event) => {
         const button = event.target.closest('button');
         if (!button) return;
         event.preventDefault();
-        if (button.dataset.jump) {
-            jump();
-            return;
-        }
-        const key = button.dataset.key;
-        if (key) game.keys.add(key);
+        const key = button.dataset.move;
+        if (!key) return;
+        game.keys.add(key);
+        touchKeys.set(event.pointerId, key);
         button.setPointerCapture(event.pointerId);
     });
     function releaseTouch(event) {
-        const button = event.target.closest('button');
-        if (button && button.dataset.key) game.keys.delete(button.dataset.key);
-        game.keys.delete('ArrowLeft');
-        game.keys.delete('ArrowRight');
+        const key = touchKeys.get(event.pointerId);
+        if (key) {
+            game.keys.delete(key);
+            touchKeys.delete(event.pointerId);
+        }
     }
     touchRoot.addEventListener('pointerup', releaseTouch);
     touchRoot.addEventListener('pointercancel', releaseTouch);
@@ -1129,7 +774,7 @@
         const delta = Math.min(0.1, (now - lastTime) / 1000);
         lastTime = now;
 
-        if (game.state === 'playing') {
+        if (game.state === 'playing' || game.state === 'menu') {
             accumulator += delta;
             let guard = 0;
             while (accumulator >= STEP && guard < 10) {
@@ -1140,36 +785,33 @@
             if (guard === 10) accumulator = 0;
         } else {
             accumulator = 0;
-            game.time += delta * 0.4;
         }
 
         render();
-        syncHud();
         requestAnimationFrame(frame);
     }
 
     // Отладочный хук для автотестов
     window.gameDebug = () => ({
         state: game.state,
-        score: game.score,
-        best: game.best,
-        word: game.word,
-        collected: game.collected,
-        wordIndex: game.wordIndex,
-        letters: game.letters.map((letter) => ({
-            char: letter.char,
-            x: letter.x,
-            y: letter.baseY,
-            collected: letter.collected,
-        })),
-        player: game.player
-            ? { x: game.player.x, y: game.player.y, onGround: game.player.onGround }
-            : null,
+        time: game.time,
+        muted: game.muted,
+        keys: Array.from(game.keys),
+        cam: {
+            x: game.cam.x,
+            z: game.cam.z,
+            yaw: game.cam.yaw,
+            pitch: game.cam.pitch,
+            vx: game.cam.vx,
+            vz: game.cam.vz,
+        },
+        skyTransform: sky.style.transform,
+        skyPositionX: sky.style.backgroundPositionX,
     });
 
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
-    resetRun();
+    resetCamera();
     game.state = 'menu';
     showOverlay('menu');
     requestAnimationFrame(frame);
