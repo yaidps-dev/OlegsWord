@@ -99,6 +99,29 @@
         .hint { display: none; }
     }
 
+    /* Подсказка взаимодействия: войти в дом, выйти на луг */
+    #prompt {
+        position: absolute;
+        left: 50%;
+        bottom: 54px;
+        transform: translateX(-50%);
+        padding: 9px 20px;
+        border-radius: 999px;
+        background: rgba(18, 34, 22, 0.66);
+        border: 1px solid rgba(255, 220, 140, 0.55);
+        color: #fff2cc;
+        font-size: clamp(11px, 1.1vw, 14px);
+        font-weight: 600;
+        letter-spacing: 0.3px;
+        white-space: nowrap;
+        backdrop-filter: blur(8px);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+        cursor: pointer;
+        z-index: 4;
+    }
+    #prompt.hidden { display: none; }
+    #prompt:hover { background: rgba(28, 52, 34, 0.78); }
+
     /* --- Сенсорное управление --- */
     #touch {
         position: absolute;
@@ -216,9 +239,11 @@
     <div id="dot" aria-hidden="true"></div>
 
     <div class="hint">
-        <span class="desktop-hint">WASD — идти · мышь или стрелки — осмотреться · Shift — бег · P — пауза</span>
-        <span class="touch-hint">Кнопки — идти · проведите пальцем — осмотреться</span>
+        <span class="desktop-hint">WASD — идти · мышь или стрелки — осмотреться · E — войти в дом · Shift — бег · P — пауза</span>
+        <span class="touch-hint">Кнопки — идти · проведите пальцем — осмотреться · кнопка у дома — войти</span>
     </div>
+
+    <button id="prompt" class="hidden" type="button">E — войти в дом</button>
 
     <div id="touch">
         <div class="pad">
@@ -231,10 +256,10 @@
 
     <div id="overlay" class="overlay">
         <h1 id="title">Olegs Word</h1>
-        <p class="subtitle" id="subtitle">Тихая прогулка по солнечному лугу от первого лица. Голубое небо, облака и трава — можно просто идти и смотреть вокруг.</p>
+        <p class="subtitle" id="subtitle">Тихая прогулка от первого лица: домик с мебелью, собачья будка, деревья, холмы и пруд. Можно войти в дом и искупаться.</p>
         <p class="controls">
             <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — идти · мышь или стрелки — осмотреться ·
-            <kbd>Shift</kbd> — бег · <kbd>P</kbd> — пауза · <kbd>M</kbd> — звук
+            <kbd>E</kbd> — войти в дом · <kbd>Shift</kbd> — бег · <kbd>P</kbd> — пауза · <kbd>M</kbd> — звук
         </p>
         <button id="action" type="button">Гулять</button>
     </div>
@@ -263,15 +288,20 @@
     const subtitleEl = document.getElementById('subtitle');
     const actionBtn = document.getElementById('action');
     const touchRoot = document.getElementById('touch');
+    const promptEl = document.getElementById('prompt');
 
     const game = {
         state: 'menu', // menu | playing | paused
+        scene: 'meadow', // meadow | house
         muted: false,
         time: 0,
         cam: null,
         keys: new Set(),
         drag: null,
         chirpTimer: 5,
+        swimming: false,
+        fade: 0,
+        prompt: '',
     };
 
     // --- Мир ---
@@ -304,6 +334,22 @@
         { type: 'reeds', x: 12.2, z: 11.2, seed: 4.9 },
         { type: 'reeds', x: -1.4, z: 15.5, seed: 8.2 },
         { type: 'reeds', x: 12.6, z: 20.0, seed: 6.6 },
+    ];
+
+    // --- Дом: комната и мебель ---
+
+    const ROOM = { w: 9, d: 7, h: 2.9 };
+    const DOOR_Z = -ROOM.d / 2;
+
+    // Прямоугольные препятствия внутри комнаты (x, z — центр)
+    const roomSolids = [
+        { x: -3.15, z: 2.55, w: 2.15, d: 1.35 }, // кровать
+        { x: 1.5, z: 0.9, w: 1.85, d: 1.15 }, // стол
+        { x: 0.35, z: 0.9, w: 0.55, d: 0.55 }, // стул
+        { x: 2.65, z: 0.9, w: 0.55, d: 0.55 }, // стул
+        { x: 4.07, z: -1.3, w: 0.68, d: 1.9 }, // шкаф
+        { x: 2.55, z: 3.05, w: 1.45, d: 0.85 }, // печь
+        { x: -4.02, z: -2.8, w: 0.62, d: 0.62 }, // растение
     ];
 
     // --- Холст ---
@@ -383,6 +429,39 @@
         }
     }
 
+    function splashStep(strength) {
+        const audio = getAudio();
+        if (!audio) return;
+        try {
+            const length = Math.floor(audio.sampleRate * 0.22);
+            const buffer = audio.createBuffer(1, length, audio.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < length; i++) {
+                const t = i / length;
+                const bubble = Math.sin(t * 90 + Math.random() * 12) * 0.18;
+                data[i] = ((Math.random() * 2 - 1) * 0.7 + bubble) * Math.pow(1 - t, 2.2);
+            }
+            const source = audio.createBufferSource();
+            const filter = audio.createBiquadFilter();
+            const gain = audio.createGain();
+            filter.type = 'lowpass';
+            filter.frequency.value = 900 + Math.random() * 500;
+            filter.Q.value = 1.1;
+            gain.gain.value = (strength || 0.055);
+            source.buffer = buffer;
+            source.connect(filter).connect(gain).connect(audio.destination);
+            source.start();
+        } catch (err) {
+            /* тишина */
+        }
+    }
+
+    function doorSound(open) {
+        beep(open ? 320 : 280, 0.10, 'triangle', 0.035);
+        beep(open ? 210 : 360, 0.14, 'sine', 0.028, 0.07);
+        splashStep(0.02);
+    }
+
     function chirp() {
         const base = 1100 + Math.random() * 700;
         beep(base, 0.06, 'sine', 0.012);
@@ -401,15 +480,21 @@
             vz: 0,
             walkPhase: 0,
             stepTimer: 0,
+            eye: EYE_HEIGHT,
         };
     }
 
     function resetCamera() {
+        game.scene = 'meadow';
+        game.swimming = false;
+        game.fade = 0;
+        game.prompt = '';
         game.cam = makeCamera();
         game.time = 0;
         game.chirpTimer = 4 + Math.random() * 5;
         game.keys.clear();
         game.drag = null;
+        promptEl.classList.add('hidden');
     }
 
     function start() {
@@ -447,13 +532,15 @@
 
     function update(dt) {
         game.time += dt;
+        if (game.fade > 0) game.fade = Math.max(0, game.fade - dt * 2.6);
 
         if (game.state === 'playing') {
             updateCamera(dt);
+            updatePrompt();
             game.chirpTimer -= dt;
             if (game.chirpTimer <= 0) {
                 game.chirpTimer = 7 + Math.random() * 9;
-                chirp();
+                if (game.scene === 'meadow') chirp();
             }
         } else {
             // В меню камера медленно осматривает луг
@@ -483,26 +570,45 @@
         strafe /= length;
 
         const running = game.keys.has('ShiftLeft') || game.keys.has('ShiftRight');
-        const speed = running ? RUN_SPEED : WALK_SPEED;
+        const inHouse = game.scene === 'house';
+        const swimming = !inHouse && inPond(c.x, c.z, 0.99);
+        game.swimming = swimming;
+
+        let speed;
+        if (inHouse) speed = running ? 2.6 : 1.6;
+        else if (swimming) speed = running ? 2.3 : 1.45;
+        else speed = running ? RUN_SPEED : WALK_SPEED;
 
         const targetVx = (forward * Math.sin(c.yaw) + strafe * Math.cos(c.yaw)) * speed;
         const targetVz = (forward * Math.cos(c.yaw) - strafe * Math.sin(c.yaw)) * speed;
-        const smooth = 1 - Math.exp(-10 * dt);
+        const smooth = 1 - Math.exp(-(swimming ? 6 : 10) * dt);
         c.vx += (targetVx - c.vx) * smooth;
         c.vz += (targetVz - c.vz) * smooth;
 
         c.x += c.vx * dt;
         c.z += c.vz * dt;
-        resolveWorld(c);
+        if (inHouse) resolveRoom(c);
+        else resolveWorld(c);
+
+        const targetEye = swimming ? 1.02 : EYE_HEIGHT;
+        c.eye += (targetEye - c.eye) * (1 - Math.exp(-5 * dt));
 
         const actualSpeed = Math.hypot(c.vx, c.vz);
-        c.walkPhase += actualSpeed * dt * 2.6;
+        c.walkPhase += actualSpeed * dt * (swimming ? 1.7 : 2.6);
 
-        if (actualSpeed > 0.6) {
+        if (actualSpeed > 0.55) {
             c.stepTimer -= dt;
             if (c.stepTimer <= 0) {
-                c.stepTimer = running ? 0.32 : 0.46;
-                grassStep();
+                if (swimming) {
+                    c.stepTimer = running ? 0.34 : 0.5;
+                    splashStep(0.05);
+                } else if (inHouse) {
+                    c.stepTimer = running ? 0.3 : 0.44;
+                    beep(120 + Math.random() * 30, 0.05, 'triangle', 0.02);
+                } else {
+                    c.stepTimer = running ? 0.32 : 0.46;
+                    grassStep();
+                }
             }
         } else {
             c.stepTimer = 0;
@@ -553,33 +659,128 @@
             else if (o.type === 'doghouse') pushOutCircle(c, o.x, o.z, 1.3);
             else if (o.type === 'tree') pushOutCircle(c, o.x, o.z, 0.5);
         }
+        // В пруд входить можно — там плавают, поэтому вода больше не стена.
+    }
 
-        const rx = pond.rx + 0.45;
-        const rz = pond.rz + 0.45;
-        const ex = (c.x - pond.x) / rx;
-        const ez = (c.z - pond.z) / rz;
-        const d = Math.hypot(ex, ez);
-        if (d < 1) {
-            if (d < 0.0001) {
-                c.x = pond.x;
-                c.z = pond.z + rz;
-                return;
-            }
-            const nx = ex / d;
-            const nz = ez / d;
-            c.x = pond.x + nx * rx;
-            c.z = pond.z + nz * rz;
-            const inward = c.vx * nx + c.vz * nz;
-            if (inward < 0) {
-                c.vx -= inward * nx;
-                c.vz -= inward * nz;
-            }
+    function pushOutBox(c, solid, margin) {
+        const hx = solid.w / 2 + margin;
+        const hz = solid.d / 2 + margin;
+        const dx = c.x - solid.x;
+        const dz = c.z - solid.z;
+        if (Math.abs(dx) >= hx || Math.abs(dz) >= hz) return;
+
+        const px = hx - Math.abs(dx);
+        const pz = hz - Math.abs(dz);
+        if (px <= pz) {
+            const sign = dx >= 0 ? 1 : -1;
+            c.x = solid.x + sign * hx;
+            if (c.vx * sign < 0) c.vx = 0;
+        } else {
+            const sign = dz >= 0 ? 1 : -1;
+            c.z = solid.z + sign * hz;
+            if (c.vz * sign < 0) c.vz = 0;
+        }
+    }
+
+    function resolveRoom(c) {
+        const margin = 0.34;
+        const minX = -ROOM.w / 2 + margin;
+        const maxX = ROOM.w / 2 - margin;
+        const minZ = -ROOM.d / 2 + margin;
+        const maxZ = ROOM.d / 2 - margin;
+
+        if (c.x < minX) { c.x = minX; if (c.vx < 0) c.vx = 0; }
+        if (c.x > maxX) { c.x = maxX; if (c.vx > 0) c.vx = 0; }
+        if (c.z < minZ) { c.z = minZ; if (c.vz < 0) c.vz = 0; }
+        if (c.z > maxZ) { c.z = maxZ; if (c.vz > 0) c.vz = 0; }
+
+        for (const solid of roomSolids) pushOutBox(c, solid, 0.26);
+    }
+
+    // --- Двери ---
+
+    function houseObject() {
+        return world.find((o) => o.type === 'house');
+    }
+
+    function houseDoorPoint(distance) {
+        const h = houseObject();
+        const hd = h.d / 2;
+        const push = hd + (distance || 0);
+        return {
+            x: h.x - push * Math.sin(h.rot),
+            z: h.z - push * Math.cos(h.rot),
+        };
+    }
+
+    function nearHouseDoor() {
+        const p = houseDoorPoint(0);
+        return Math.hypot(game.cam.x - p.x, game.cam.z - p.z) < 2.3;
+    }
+
+    function nearInteriorDoor() {
+        return Math.hypot(game.cam.x, game.cam.z - DOOR_Z) < 1.2;
+    }
+
+    function enterHouse() {
+        const cam = makeCamera();
+        cam.x = 0;
+        cam.z = DOOR_Z + 1.35;
+        cam.yaw = 0;
+        cam.pitch = -0.02;
+        game.cam = cam;
+        game.scene = 'house';
+        game.swimming = false;
+        game.fade = 1;
+        game.keys.clear();
+        promptEl.classList.add('hidden');
+        game.prompt = '';
+        doorSound(true);
+    }
+
+    function exitHouse() {
+        const h = houseObject();
+        const p = houseDoorPoint(1.7);
+        const cam = makeCamera();
+        cam.x = p.x;
+        cam.z = p.z;
+        cam.yaw = h.rot + Math.PI;
+        cam.pitch = -0.02;
+        game.cam = cam;
+        game.scene = 'meadow';
+        game.swimming = false;
+        game.fade = 1;
+        game.keys.clear();
+        promptEl.classList.add('hidden');
+        game.prompt = '';
+        doorSound(false);
+    }
+
+    function interact() {
+        if (game.state !== 'playing') return;
+        if (game.scene === 'meadow' && nearHouseDoor()) enterHouse();
+        else if (game.scene === 'house' && nearInteriorDoor()) exitHouse();
+    }
+
+    function updatePrompt() {
+        let text = '';
+        if (game.scene === 'meadow' && nearHouseDoor()) text = 'E — войти в дом';
+        else if (game.scene === 'house' && nearInteriorDoor()) text = 'E — выйти на луг';
+
+        if (text === game.prompt) return;
+        game.prompt = text;
+        if (text) {
+            promptEl.textContent = text;
+            promptEl.classList.remove('hidden');
+        } else {
+            promptEl.classList.add('hidden');
         }
     }
 
     // --- Проекция ---
 
-    function makeView(cam, horizonY) {
+    function makeView(cam, horizonY, eye) {
+        const eyeHeight = eye == null ? EYE_HEIGHT : eye;
         const cos = Math.cos(cam.yaw);
         const sin = Math.sin(cam.yaw);
 
@@ -596,7 +797,7 @@
         function screen(p) {
             return {
                 x: W / 2 + (p.cx / p.cz) * FOCAL,
-                y: horizonY + ((EYE_HEIGHT - p.y) / p.cz) * FOCAL,
+                y: horizonY + ((eyeHeight - p.y) / p.cz) * FOCAL,
             };
         }
 
@@ -629,14 +830,14 @@
             if (p.cz < 0.45) return null;
             return {
                 x: W / 2 + (p.cx / p.cz) * FOCAL,
-                y: horizonY + (EYE_HEIGHT / p.cz) * FOCAL,
+                y: horizonY + (eyeHeight / p.cz) * FOCAL,
                 scale: FOCAL / p.cz,
                 cz: p.cz,
                 cx: p.cx,
             };
         }
 
-        return { cam, horizonY, cos, sin, toCam, screen, poly, base };
+        return { cam, horizonY, eye: eyeHeight, cos, sin, toCam, screen, poly, base };
     }
 
     function pathFromPoly(poly) {
@@ -760,7 +961,7 @@
                     const sx = W / 2 + (camX / camZ) * FOCAL;
                     if (sx < -70 || sx > W + 70) continue;
 
-                    const sy = view.horizonY + (EYE_HEIGHT / camZ) * FOCAL;
+                    const sy = view.horizonY + (view.eye / camZ) * FOCAL;
                     const scale = FOCAL / camZ;
                     const height = (0.32 + h3 * 0.55) * (layer.near ? 1.12 : 1);
                     const topY = sy - height * scale;
@@ -1338,20 +1539,527 @@
         }
     }
 
+    // --- Интерьер дома ---
+
+    function fillQuad(view, points, fill, stroke, lineWidth) {
+        const poly = view.poly(points);
+        if (!poly) return null;
+        pathFromPoly(poly);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (stroke) {
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = lineWidth || 1;
+            ctx.stroke();
+        }
+        return poly;
+    }
+
+    function planeQuad(kind, y0, y1, inset) {
+        const hw = ROOM.w / 2;
+        const hd = ROOM.d / 2;
+        const i = inset || 0;
+        if (kind === 'back') {
+            return [[-hw, y0, hd - i], [hw, y0, hd - i], [hw, y1, hd - i], [-hw, y1, hd - i]];
+        }
+        if (kind === 'front') {
+            return [[-hw, y0, -hd + i], [hw, y0, -hd + i], [hw, y1, -hd + i], [-hw, y1, -hd + i]];
+        }
+        if (kind === 'left') {
+            return [[-hw + i, y0, -hd], [-hw + i, y0, hd], [-hw + i, y1, hd], [-hw + i, y1, -hd]];
+        }
+        return [[hw - i, y0, -hd], [hw - i, y0, hd], [hw - i, y1, hd], [hw - i, y1, -hd]];
+    }
+
+    function drawRoomShell(view) {
+        const hw = ROOM.w / 2;
+        const hd = ROOM.d / 2;
+        const h = ROOM.h;
+
+        // Потолок
+        fillQuad(view, [[-hw, h, -hd], [hw, h, -hd], [hw, h, hd], [-hw, h, hd]], '#f2e8d4');
+
+        // Пол
+        const floorPts = [[-hw, 0, -hd], [hw, 0, -hd], [hw, 0, hd], [-hw, 0, hd]];
+        const floorPoly = view.poly(floorPts);
+        if (floorPoly) {
+            let top = Infinity;
+            let bottom = -Infinity;
+            for (const p of floorPoly) {
+                top = Math.min(top, p.y);
+                bottom = Math.max(bottom, p.y);
+            }
+            const grad = ctx.createLinearGradient(0, top, 0, bottom + 40);
+            grad.addColorStop(0, '#a57545');
+            grad.addColorStop(0.35, '#8f5f35');
+            grad.addColorStop(1, '#6c4324');
+            pathFromPoly(floorPoly);
+            ctx.fillStyle = grad;
+            ctx.fill();
+        }
+
+        // Доски пола
+        for (let z = -hd + 0.55; z < hd; z += 0.55) {
+            viewLine([[-hw, 0.006, z], [hw, 0.006, z]], 'rgba(56, 32, 16, 0.20)', 1.2);
+        }
+        for (let x = -hw + 0.9; x < hw; x += 1.8) {
+            viewLine([[x, 0.008, -hd], [x, 0.008, hd]], 'rgba(56, 32, 16, 0.10)', 1);
+        }
+
+        // Ковёр
+        fillQuad(view, [[-1.9, 0.012, 0.05], [1.9, 0.012, 0.05], [1.9, 0.012, 3.15], [-1.9, 0.012, 3.15]], '#7e3833');
+        fillQuad(view, [[-1.72, 0.014, 0.2], [1.72, 0.014, 0.2], [1.72, 0.014, 3.0], [-1.72, 0.014, 3.0]], '#a65145');
+        fillQuad(view, [[-1.5, 0.016, 0.38], [1.5, 0.016, 0.38], [1.5, 0.016, 2.82], [-1.5, 0.016, 2.82]], '#c98a5c');
+        fillQuad(view, [[-1.32, 0.018, 0.55], [1.32, 0.018, 0.55], [1.32, 0.018, 2.65], [-1.32, 0.018, 2.65]], '#93473c');
+        for (let x = -0.9; x <= 0.9; x += 0.6) {
+            viewLine([[x, 0.021, 0.7], [x, 0.021, 2.5]], 'rgba(244, 205, 160, 0.35)', 1.5);
+        }
+
+        // Стены: дальние рисуем первыми
+        const cam = view.cam;
+        const walls = [
+            { kind: 'back', color: '#ead6b0', dist: Math.abs(cam.z - hd) },
+            { kind: 'front', color: '#e0c79e', dist: Math.abs(cam.z + hd) },
+            { kind: 'left', color: '#dcc298', dist: Math.abs(cam.x + hw) },
+            { kind: 'right', color: '#e2c9a1', dist: Math.abs(cam.x - hw) },
+        ];
+        walls.sort((a, b) => b.dist - a.dist);
+
+        for (const wall of walls) {
+            fillQuad(view, planeQuad(wall.kind, 0, h, 0), wall.color);
+            const wains = planeQuad(wall.kind, 0, 0.8, 0.012);
+            fillQuad(view, wains, '#a2713f');
+            fillQuad(view, planeQuad(wall.kind, 0, 0.13, 0.018), '#694327');
+            viewLine([wains[0], wains[1]], 'rgba(92, 58, 32, 0.5)', 1.5);
+            viewLine([planeQuad(wall.kind, 0.8, 0.8, 0.014)[0], planeQuad(wall.kind, 0.8, 0.8, 0.014)[1]], 'rgba(240, 214, 166, 0.45)', 2);
+        }
+    }
+
+    function projectPoint(view, x, y, z) {
+        const p = view.toCam(x, y, z);
+        if (p.cz < 0.5) return null;
+        const s = view.screen(p);
+        s.scale = FOCAL / p.cz;
+        return s;
+    }
+
+    function drawWallClock(view) {
+        const p = projectPoint(view, -2.45, 2.28, ROOM.d / 2 - 0.02);
+        if (!p) return;
+        const r = Math.max(6, 0.21 * p.scale);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, TAU);
+        ctx.fillStyle = '#5e3c22';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r * 0.82, 0, TAU);
+        ctx.fillStyle = '#f5ecd7';
+        ctx.fill();
+
+        const seconds = game.time * 0.12;
+        const minute = seconds * 0.11;
+        const hour = minute * 0.12;
+        for (const hand of [
+            { a: hour, len: 0.45, w: 0.13 },
+            { a: minute, len: 0.64, w: 0.09 },
+            { a: seconds, len: 0.7, w: 0.05 },
+        ]) {
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x + Math.sin(hand.a) * r * hand.len, p.y - Math.cos(hand.a) * r * hand.len);
+            ctx.strokeStyle = '#4a2f1b';
+            ctx.lineWidth = Math.max(1, r * hand.w);
+            ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(1, r * 0.08), 0, TAU);
+        ctx.fillStyle = '#4a2f1b';
+        ctx.fill();
+    }
+
+    function drawWallWindow(view, kind, center, halfWidth, y0, y1) {
+        const hw = ROOM.w / 2;
+        const hd = ROOM.d / 2;
+        const depth = 0.02;
+        const outer = (zOff, xOff) => {
+            const a = center - halfWidth + xOff;
+            const b = center + halfWidth - xOff;
+            if (kind === 'back') return [[a, y0 - zOff, hd - depth], [b, y0 - zOff, hd - depth], [b, y1 + zOff, hd - depth], [a, y1 + zOff, hd - depth]];
+            if (kind === 'left') return [[-hw + depth, y0 - zOff, a], [-hw + depth, y0 - zOff, b], [-hw + depth, y1 + zOff, b], [-hw + depth, y1 + zOff, a]];
+            return [[hw - depth, y0 - zOff, a], [hw - depth, y0 - zOff, b], [hw - depth, y1 + zOff, b], [hw - depth, y1 + zOff, a]];
+        };
+
+        fillQuad(view, outer(0.1, -0.05), '#7d5330');
+        const glass = view.poly(outer(0, 0));
+        if (glass) {
+            let top = Infinity;
+            let bottom = -Infinity;
+            for (const p of glass) {
+                top = Math.min(top, p.y);
+                bottom = Math.max(bottom, p.y);
+            }
+            const grad = ctx.createLinearGradient(0, top, 0, bottom);
+            grad.addColorStop(0, '#bfe3ee');
+            grad.addColorStop(0.55, '#e4f3ee');
+            grad.addColorStop(1, '#cfe8d9');
+            pathFromPoly(glass);
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+        }
+
+        // Переплёт
+        const midY = (y0 + y1) / 2;
+        if (kind === 'back') {
+            viewLine([[center, y0, hd - depth], [center, y1, hd - depth]], 'rgba(125, 83, 48, 0.9)', 2);
+            viewLine([[center - halfWidth, midY, hd - depth], [center + halfWidth, midY, hd - depth]], 'rgba(125, 83, 48, 0.9)', 2);
+        } else {
+            viewLine([[-hw + depth, y0, center], [-hw + depth, y1, center]], 'rgba(125, 83, 48, 0.9)', 2);
+            viewLine([[-hw + depth, midY, center - halfWidth], [-hw + depth, midY, center + halfWidth]], 'rgba(125, 83, 48, 0.9)', 2);
+        }
+    }
+
+    function drawWallDecals(view) {
+        const hw = ROOM.w / 2;
+        const hd = ROOM.d / 2;
+        const doorZ = -hd + 0.02;
+
+        // Дверь
+        fillQuad(view, [[-0.74, 0, doorZ], [0.74, 0, doorZ], [0.74, 2.26, doorZ], [-0.74, 2.26, doorZ]], '#5c3d24');
+        fillQuad(view, [[-0.63, 0.03, doorZ + 0.004], [0.63, 0.03, doorZ + 0.004], [0.63, 2.16, doorZ + 0.004], [-0.63, 2.16, doorZ + 0.004]], '#8a5a33');
+        for (const x of [-0.42, -0.21, 0, 0.21, 0.42]) {
+            viewLine([[x, 0.06, doorZ + 0.006], [x, 2.12, doorZ + 0.006]], 'rgba(84, 52, 29, 0.45)', 1.2);
+        }
+        fillQuad(view, [[-0.5, 0.32, doorZ + 0.006], [-0.08, 0.32, doorZ + 0.006], [-0.08, 0.98, doorZ + 0.006], [-0.5, 0.98, doorZ + 0.006]], 'rgba(120, 78, 43, 0.85)');
+        fillQuad(view, [[0.08, 0.32, doorZ + 0.006], [0.5, 0.32, doorZ + 0.006], [0.5, 0.98, doorZ + 0.006], [0.08, 0.98, doorZ + 0.006]], 'rgba(120, 78, 43, 0.85)');
+        const knob = projectPoint(view, 0.5, 1.08, doorZ + 0.01);
+        if (knob) {
+            ctx.beginPath();
+            ctx.arc(knob.x, knob.y, Math.max(1.5, 0.05 * knob.scale), 0, TAU);
+            ctx.fillStyle = '#e8c26a';
+            ctx.fill();
+        }
+
+        // Окна
+        drawWallWindow(view, 'back', -0.45, 0.8, 1.34, 2.3);
+        drawWallWindow(view, 'left', -1.05, 0.66, 1.34, 2.26);
+
+        // Картина над печью
+        fillQuad(view, [[1.12, 1.72, hd - 0.02], [2.08, 1.72, hd - 0.02], [2.08, 2.36, hd - 0.02], [1.12, 2.36, hd - 0.02]], '#6b4529');
+        fillQuad(view, [[1.19, 1.79, hd - 0.024], [2.01, 1.79, hd - 0.024], [2.01, 2.29, hd - 0.024], [1.19, 2.29, hd - 0.024]], '#c9d89a');
+        fillQuad(view, [[1.19, 1.79, hd - 0.026], [2.01, 1.79, hd - 0.026], [2.01, 2.03, hd - 0.026], [1.19, 2.03, hd - 0.026]], '#9dbfc9');
+        fillQuad(view, [[1.4, 1.9, hd - 0.028], [1.62, 1.92, hd - 0.028], [1.55, 2.1, hd - 0.028], [1.34, 2.08, hd - 0.028]], '#6f915c');
+
+        drawWallClock(view);
+    }
+
+    function furniturePalette(hex) {
+        return {
+            front: shadeColor(hex, 7),
+            back: shadeColor(hex, -12),
+            left: shadeColor(hex, -4),
+            right: shadeColor(hex, 11),
+            top: shadeColor(hex, 17),
+            bottom: shadeColor(hex, -24),
+        };
+    }
+
+    function addBoxFaces(view, faces, x, y, z, w, h, d, palette) {
+        const x0 = x - w / 2;
+        const x1 = x + w / 2;
+        const z0 = z - d / 2;
+        const z1 = z + d / 2;
+        const y0 = y;
+        const y1 = y + h;
+        const cam = view.cam;
+        const eye = view.eye;
+
+        function add(pts, fill) {
+            let cz = 0;
+            for (const p of pts) cz += view.toCam(p[0], p[1], p[2]).cz;
+            faces.push({ points: pts, fill, cz: cz / pts.length });
+        }
+
+        if (cam.z > z1) add([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], palette.front);
+        if (cam.z < z0) add([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], palette.back);
+        if (cam.x > x1) add([[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], palette.right);
+        if (cam.x < x0) add([[x0, y0, z1], [x0, y0, z0], [x0, y1, z0], [x0, y1, z1]], palette.left);
+        if (eye > y1) add([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], palette.top);
+        if (eye < y0) add([[x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0]], palette.bottom);
+    }
+
+    function drawChair(view, faces, cx, cz, backSide) {
+        const wood = furniturePalette('#7a4c29');
+        addBoxFaces(view, faces, cx, 0.44, cz, 0.5, 0.08, 0.5, wood);
+        const bx = cx + backSide * 0.21;
+        addBoxFaces(view, faces, bx, 0.52, cz, 0.08, 0.52, 0.5, wood);
+        for (const ox of [-0.2, 0.2]) {
+            for (const oz of [-0.2, 0.2]) {
+                addBoxFaces(view, faces, cx + ox, 0, cz + oz, 0.06, 0.44, 0.06, wood);
+            }
+        }
+    }
+
+    function drawStoveFire(view) {
+        const p = projectPoint(view, 2.55, 0.56, 2.55);
+        if (!p) return;
+        const unit = p.scale;
+        const t = game.time;
+
+        const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 1.05 * unit);
+        glow.addColorStop(0, 'rgba(255, 176, 74, 0.36)');
+        glow.addColorStop(0.45, 'rgba(255, 140, 48, 0.16)');
+        glow.addColorStop(1, 'rgba(255, 120, 40, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 1.05 * unit, 0, TAU);
+        ctx.fill();
+
+        for (let i = 0; i < 5; i++) {
+            const flicker = 0.72 + Math.sin(t * 7.3 + i * 1.7) * 0.22;
+            const w = (0.05 + i * 0.008) * unit;
+            const h = (0.18 + (i % 3) * 0.07) * unit * flicker;
+            const x = p.x + Math.sin(t * 5.1 + i * 2.3) * 0.05 * unit + (i - 2) * 0.055 * unit;
+            const y = p.y - h * 0.45 - (i % 2) * 0.03 * unit;
+            ctx.beginPath();
+            ctx.ellipse(x, y, w, h, 0, 0, TAU);
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 176, 64, 0.85)' : 'rgba(255, 226, 126, 0.9)';
+            ctx.fill();
+        }
+    }
+
+    function drawPlant(view) {
+        const p = projectPoint(view, -4.02, 0.46, -2.8);
+        if (!p) return;
+        const unit = p.scale;
+        const sway = Math.sin(game.time * 0.9) * 0.06 * unit;
+        for (let i = 0; i < 7; i++) {
+            const a = -Math.PI / 2 + (i - 3) * 0.42;
+            const len = (0.42 + (i % 3) * 0.12) * unit;
+            const ex = p.x + Math.cos(a) * len + sway * (i % 2 ? 1 : 0.5);
+            const ey = p.y + Math.sin(a) * len * 0.9;
+            ctx.beginPath();
+            ctx.ellipse(ex, ey, 0.055 * unit, 0.15 * unit, a + Math.PI / 2, 0, TAU);
+            ctx.fillStyle = 'hsl(' + (100 + (i % 3) * 6) + ', 42%, ' + (30 + (i % 4) * 4) + '%)';
+            ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, 0.3 * unit, 0.14 * unit, 0, 0, TAU);
+        ctx.fillStyle = 'rgba(60, 40, 22, 0.3)';
+        ctx.fill();
+    }
+
+    function drawInteriorFurniture(view) {
+        const faces = [];
+
+        // Кровать
+        addBoxFaces(view, faces, -3.15, 0.13, 2.55, 2.1, 0.3, 1.3, furniturePalette('#6f4726'));
+        addBoxFaces(view, faces, -3.15, 0.43, 2.55, 1.98, 0.17, 1.18, furniturePalette('#efe2c4'));
+        addBoxFaces(view, faces, -3.62, 0.6, 2.9, 0.56, 0.15, 0.44, furniturePalette('#fbf4e2'));
+        addBoxFaces(view, faces, -2.78, 0.6, 2.4, 1.7, 0.1, 0.9, furniturePalette('#b5564b'));
+        addBoxFaces(view, faces, -3.15, 0.43, 3.13, 1.9, 0.78, 0.1, furniturePalette('#5e3c21'));
+
+        // Стол
+        const tableWood = furniturePalette('#8a5a33');
+        addBoxFaces(view, faces, 1.5, 0.73, 0.9, 1.9, 0.09, 1.14, furniturePalette('#96643a'));
+        for (const ox of [-0.82, 0.82]) {
+            for (const oz of [-0.47, 0.47]) {
+                addBoxFaces(view, faces, 1.5 + ox, 0, 0.9 + oz, 0.09, 0.73, 0.09, tableWood);
+            }
+        }
+
+        // Чайник и чашки
+        addBoxFaces(view, faces, 1.16, 0.82, 0.74, 0.26, 0.22, 0.26, furniturePalette('#e8dcc2'));
+        addBoxFaces(view, faces, 1.16, 1.04, 0.74, 0.12, 0.04, 0.12, furniturePalette('#c8b48f'));
+        addBoxFaces(view, faces, 1.82, 0.82, 1.08, 0.11, 0.1, 0.11, furniturePalette('#f2ead8'));
+        addBoxFaces(view, faces, 1.62, 0.82, 1.18, 0.11, 0.1, 0.11, furniturePalette('#f2ead8'));
+
+        // Стулья
+        drawChair(view, faces, 0.35, 0.9, 1);
+        drawChair(view, faces, 2.65, 0.9, -1);
+
+        // Шкаф у правой стены
+        addBoxFaces(view, faces, 4.07, 0, -1.3, 0.66, 1.9, 1.8, furniturePalette('#7d512c'));
+        addBoxFaces(view, faces, 3.72, 0.1, -1.72, 0.05, 1.62, 0.76, furniturePalette('#916138'));
+        addBoxFaces(view, faces, 3.72, 0.1, -0.88, 0.05, 1.62, 0.76, furniturePalette('#916138'));
+        addBoxFaces(view, faces, 4.07, 1.9, -1.3, 0.8, 0.09, 1.94, furniturePalette('#6a431f'));
+        addBoxFaces(view, faces, 4.07, 1.99, -1.3, 0.3, 0.34, 0.3, furniturePalette('#d9c39a'));
+        addBoxFaces(view, faces, 3.68, 1.02, -1.53, 0.05, 0.05, 0.05, furniturePalette('#e3c06a'));
+        addBoxFaces(view, faces, 3.68, 1.02, -1.07, 0.05, 0.05, 0.05, furniturePalette('#e3c06a'));
+
+        // Печь
+        const stone = furniturePalette('#8e867b');
+        addBoxFaces(view, faces, 2.55, 0, 3.05, 1.4, 1.7, 0.8, stone);
+        addBoxFaces(view, faces, 2.55, 1.7, 3.02, 1.55, 0.09, 0.98, furniturePalette('#776e63'));
+
+        // Балки на потолке
+        addBoxFaces(view, faces, 0, 2.72, -1.6, 9, 0.18, 0.17, furniturePalette('#5b3a1f'));
+        addBoxFaces(view, faces, 0, 2.72, 1.65, 9, 0.18, 0.17, furniturePalette('#5b3a1f'));
+
+        faces.sort((a, b) => b.cz - a.cz);
+        for (const face of faces) {
+            const poly = view.poly(face.points);
+            if (!poly) continue;
+            pathFromPoly(poly);
+            ctx.fillStyle = face.fill;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(46, 28, 15, 0.20)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+
+        // Устье печи и огонь
+        fillQuad(view, [[2.18, 0.2, 2.646], [2.92, 0.2, 2.646], [2.92, 1.0, 2.646], [2.18, 1.0, 2.646]], '#241812');
+        drawStoveFire(view);
+        drawPlant(view);
+    }
+
+    function drawInteriorLamp(view) {
+        const lx = 1.5;
+        const lz = 0.9;
+        const cordTop = projectPoint(view, lx, ROOM.h, lz);
+        const shadeTop = projectPoint(view, lx, 2.6, lz);
+        const center = projectPoint(view, lx, 2.38, lz);
+        if (!cordTop || !shadeTop || !center) return;
+
+        ctx.beginPath();
+        ctx.moveTo(cordTop.x, cordTop.y);
+        ctx.lineTo(shadeTop.x, shadeTop.y);
+        ctx.strokeStyle = 'rgba(48, 33, 20, 0.85)';
+        ctx.lineWidth = Math.max(1, 0.016 * center.scale);
+        ctx.stroke();
+
+        const topW = 0.13 * center.scale;
+        const bottomW = 0.36 * center.scale;
+        const shadeH = 0.28 * center.scale;
+        ctx.beginPath();
+        ctx.moveTo(shadeTop.x - topW, shadeTop.y);
+        ctx.lineTo(shadeTop.x + topW, shadeTop.y);
+        ctx.lineTo(center.x + bottomW, center.y + shadeH * 0.35);
+        ctx.lineTo(center.x - bottomW, center.y + shadeH * 0.35);
+        ctx.closePath();
+        ctx.fillStyle = '#d9b26a';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(110, 74, 34, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        const glow = ctx.createRadialGradient(center.x, center.y + shadeH * 0.25, 0, center.x, center.y + shadeH * 0.25, 1.5 * center.scale);
+        glow.addColorStop(0, 'rgba(255, 224, 150, 0.34)');
+        glow.addColorStop(0.4, 'rgba(255, 208, 120, 0.12)');
+        glow.addColorStop(1, 'rgba(255, 196, 100, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(center.x, center.y + shadeH * 0.25, 1.5 * center.scale, 0, TAU);
+        ctx.fill();
+
+        const bulb = projectPoint(view, lx, 2.33, lz);
+        if (bulb) {
+            ctx.beginPath();
+            ctx.arc(bulb.x, bulb.y, Math.max(1.5, 0.05 * bulb.scale), 0, TAU);
+            ctx.fillStyle = '#fff0b8';
+            ctx.fill();
+        }
+    }
+
+    function renderInterior() {
+        const cam = game.cam;
+        const actualSpeed = Math.hypot(cam.vx, cam.vz);
+        const moving = actualSpeed > 0.35;
+        const bob = moving
+            ? Math.sin(cam.walkPhase * 2) * 2.4 * Math.min(1, actualSpeed / 2.6)
+            : Math.sin(game.time * 1.5) * 0.5;
+
+        const horizonY = H * 0.5 + cam.pitch * FOCAL + bob;
+
+        sky.style.opacity = '0';
+        ctx.clearRect(0, 0, W, H);
+
+        const view = makeView(cam, horizonY, cam.eye);
+        viewPoly = view.poly;
+        viewLine = (points, color, width) => {
+            const a = view.toCam(points[0][0], points[0][1], points[0][2]);
+            const b = view.toCam(points[1][0], points[1][1], points[1][2]);
+            if (a.cz < 0.5 || b.cz < 0.5) return;
+            const sa = view.screen(a);
+            const sb = view.screen(b);
+            ctx.beginPath();
+            ctx.moveTo(sa.x, sa.y);
+            ctx.lineTo(sb.x, sb.y);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+            ctx.stroke();
+        };
+
+        ctx.fillStyle = '#3a2a1c';
+        ctx.fillRect(0, 0, W, H);
+
+        drawRoomShell(view);
+        drawWallDecals(view);
+        drawInteriorFurniture(view);
+        drawInteriorLamp(view);
+    }
+
+    function drawSwimOverlay() {
+        const t = game.time;
+        const veil = ctx.createLinearGradient(0, H * 0.48, 0, H);
+        veil.addColorStop(0, 'rgba(130, 200, 192, 0)');
+        veil.addColorStop(0.6, 'rgba(92, 170, 160, 0.14)');
+        veil.addColorStop(1, 'rgba(46, 118, 108, 0.32)');
+        ctx.fillStyle = veil;
+        ctx.fillRect(0, H * 0.48, W, H * 0.52);
+
+        for (let i = 0; i < 3; i++) {
+            const phase = (t * 0.42 + i / 3) % 1;
+            ctx.beginPath();
+            ctx.ellipse(W / 2, H * 0.9, 70 + phase * 420, 18 + phase * 90, 0, 0, TAU);
+            ctx.strokeStyle = 'rgba(240, 255, 250, ' + (0.24 * (1 - phase)).toFixed(3) + ')';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        for (let i = 0; i < 5; i++) {
+            const phase = (t * 0.5 + i * 0.2) % 1;
+            const x = W / 2 + Math.sin(t * 0.7 + i * 2.1) * 220 * (0.3 + phase);
+            const y = H * 0.78 + phase * 90;
+            ctx.beginPath();
+            ctx.arc(x, y, Math.max(1, 3 - phase * 2), 0, TAU);
+            ctx.fillStyle = 'rgba(244, 255, 252, ' + (0.5 * (1 - phase)).toFixed(3) + ')';
+            ctx.fill();
+        }
+    }
+
+    function drawFade() {
+        if (game.fade <= 0) return;
+        ctx.fillStyle = 'rgba(7, 10, 7, ' + game.fade.toFixed(3) + ')';
+        ctx.fillRect(0, 0, W, H);
+    }
+
     function render() {
         const cam = game.cam;
+
+        if (game.scene === 'house') {
+            renderInterior();
+            drawFade();
+            return;
+        }
+
+        sky.style.opacity = '1';
         const actualSpeed = Math.hypot(cam.vx, cam.vz);
         const moving = game.state === 'playing' && actualSpeed > 0.35;
         const bob = moving
             ? Math.sin(cam.walkPhase * 2) * 3.6 * Math.min(1, actualSpeed / WALK_SPEED)
             : Math.sin(game.time * 1.3) * 1.0;
+        const waterBob = game.swimming ? Math.sin(game.time * 1.7) * 2.6 : 0;
 
-        const horizonY = H * 0.5 + cam.pitch * FOCAL + bob;
+        const horizonY = H * 0.5 + cam.pitch * FOCAL + bob + waterBob;
         updateSky(horizonY);
 
         ctx.clearRect(0, 0, W, H);
 
-        const view = makeView(cam, horizonY);
+        const view = makeView(cam, horizonY, cam.eye);
         viewPoly = view.poly;
         viewLine = (points, color, width) => {
             const a = view.toCam(points[0][0], points[0][1], points[0][2]);
@@ -1379,6 +2087,9 @@
             if (item.kind === 'tuft') drawTuft(item);
             else item.draw();
         }
+
+        if (game.swimming) drawSwimOverlay();
+        drawFade();
     }
 
     // --- Интерфейс ---
@@ -1387,7 +2098,7 @@
         overlay.classList.remove('hidden');
         if (kind === 'menu') {
             titleEl.textContent = 'Olegs Word';
-            subtitleEl.textContent = 'Тихая прогулка от первого лица: домик с трубой, собачья будка, деревья, холмы и пруд с кувшинками. Можно просто идти и смотреть вокруг.';
+            subtitleEl.textContent = 'Тихая прогулка от первого лица: домик с мебелью, собачья будка, деревья, холмы и пруд. Можно войти в дом и искупаться.';
             actionBtn.textContent = 'Гулять';
         } else if (kind === 'pause') {
             titleEl.textContent = 'Пауза';
@@ -1401,6 +2112,10 @@
     actionBtn.addEventListener('click', () => {
         if (game.state === 'paused') resume();
         else start();
+    });
+
+    promptEl.addEventListener('click', () => {
+        interact();
     });
 
     window.addEventListener('keydown', (event) => {
@@ -1417,6 +2132,9 @@
 
         game.keys.add(code);
 
+        if (code === 'KeyE' && !event.repeat) {
+            interact();
+        }
         if (code === 'KeyM') {
             game.muted = !game.muted;
         }
@@ -1523,6 +2241,10 @@
     // Отладочный хук для автотестов
     window.gameDebug = () => ({
         state: game.state,
+        scene: game.scene,
+        swimming: game.swimming,
+        prompt: game.prompt,
+        nearDoor: game.scene === 'meadow' ? nearHouseDoor() : nearInteriorDoor(),
         time: game.time,
         muted: game.muted,
         keys: Array.from(game.keys),
@@ -1533,10 +2255,12 @@
             pitch: game.cam.pitch,
             vx: game.cam.vx,
             vz: game.cam.vz,
+            eye: game.cam.eye,
         },
         skyTransform: sky.style.transform,
         skyPositionX: sky.style.backgroundPositionX,
         pond: { x: pond.x, z: pond.z, rx: pond.rx, rz: pond.rz },
+        room: { w: ROOM.w, d: ROOM.d, h: ROOM.h },
         world: world.map((o) => ({ type: o.type, x: o.x, z: o.z })),
     });
 
